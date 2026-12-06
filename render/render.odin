@@ -3,7 +3,6 @@ package render
 import "../actors"
 import "../game"
 import "../gamemap"
-import "../mission"
 import "../nav"
 import "../geom"
 import rl "vendor:raylib"
@@ -16,10 +15,6 @@ import rl "vendor:raylib"
 // and small structs, so the copy is cheap, and it means a render proc cannot
 // mutate the simulation.
 
-WALL_RENDER_HEIGHT     :: 2.5
-BUILDING_RENDER_HEIGHT :: 4.0
-CRATE_RENDER_HEIGHT    :: 2.0
-
 // Map a simulation point into the renderer's 3D space (x → x, y → z).
 point_to_world :: proc(p: geom.Point, height: f32 = 0) -> rl.Vector3 {
     return rl.Vector3{p.x, height, p.y}
@@ -28,77 +23,15 @@ point_to_world :: proc(p: geom.Point, height: f32 = 0) -> rl.Vector3 {
 // Draws the 3D scene. Call between BeginMode3D and EndMode3D. debug_path is
 // optional; pass an empty result to draw nothing.
 world :: proc(world: game.World, debug_path: nav.Path) {
-    // bounds takes a pointer, so give it a local copy to point at.
+    // render_map takes a pointer, so give it a local copy to point at.
     lvl := world.level
 
-    if lvl.has_map {
-        render_map(&lvl.game_map)
-    } else {
-        render_ground(&lvl)
-        render_geometry(world.level.geometry)
-    }
+    render_map(&lvl.game_map)
     render_debug_path(debug_path)
     render_objective(world)
     render_extraction(world)
     render_player(world.player)
     render_guards(world.guards)
-}
-
-render_ground :: proc(lvl: ^mission.Mission) {
-    bounds := mission.bounds(lvl)
-
-    rl.DrawPlane(
-        {bounds.width * 0.5, 0, bounds.height * 0.5},
-        {bounds.width, bounds.height},
-        rl.LIGHTGRAY,
-    )
-    rl.DrawGrid(i32(max(bounds.width, bounds.height)), 5)
-}
-
-// Draws the baked collision geometry. Because collision, line of sight and
-// rendering all read the same list, a wall opening you can see is an opening
-// the guards and the player can use, for walls of either orientation.
-render_geometry :: proc(geo: geom.Geometry) {
-    for s in geo.solids {
-        height: f32
-        color: rl.Color
-        wire: rl.Color
-        draw_wires := false
-
-        #partial switch s.kind {
-        case .WALL:
-            height = WALL_RENDER_HEIGHT
-            color = rl.DARKGRAY
-        case .BUILDING:
-            height = BUILDING_RENDER_HEIGHT
-            color = rl.BROWN
-            wire = rl.DARKGRAY
-            draw_wires = true
-        case .CRATE:
-            height = CRATE_RENDER_HEIGHT
-            color = rl.BROWN
-            wire = rl.DARKBROWN
-            draw_wires = true
-        case:
-            continue
-        }
-
-        center := rl.Vector3{s.x + s.w*0.5, height*0.5, s.y + s.h*0.5}
-        rl.DrawCube(center, s.w, height, s.h, color)
-        if draw_wires {
-            rl.DrawCubeWires(center, s.w, height, s.h, wire)
-        }
-    }
-
-    for c in geo.circles {
-        #partial switch c.kind {
-        case .BARREL:
-            rl.DrawCylinder({c.x, 1, c.y}, c.r, c.r, 2, 12, rl.DARKGREEN)
-        case .TREE:
-            rl.DrawCylinder({c.x, 1.5, c.y}, 0.55, 0.4, 3, 8, rl.BROWN)
-            rl.DrawSphere({c.x, 4, c.y}, c.r, rl.GREEN)
-        }
-    }
 }
 
 render_debug_path :: proc(path: nav.Path) {

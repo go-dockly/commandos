@@ -4,28 +4,36 @@ package game
 import "core:testing"
 import "../mission"
 import "../geom"
+import "../testmap"
 
 // These tests drive game_update with synthetic Input, so they cover the
 // player -> noise/perception -> awareness -> guard pipeline without raylib
 // input. Unit-level behaviour of each stage lives in its own *_test.odin.
 
+// A mission on a flat 100 × 100 m map, with buildings as x, y, w, d
+// rectangles. The mission owns the map; world_destroy frees it.
+on_flat :: proc(lvl: mission.Mission, buildings: ..[4]f32) -> mission.Mission {
+    m := testmap.flat(100, 100)
+    for b in buildings do testmap.building(&m, b[0], b[1], b[2], b[3])
+    out := lvl
+    out.game_map = testmap.level(&m).game_map
+    return out
+}
+
 @(test)
 test_walking_player_is_heard_by_guard_without_line_of_sight :: proc(t: ^testing.T) {
     // A building blocks sight between the player and the guard, so any
     // reaction must come from the footstep alone.
-    buildings := []geom.Rect{
-        {id = "blocker", x = 14, y = 15, w = 2, h = 10},
-    }
+    buildings := [][4]f32{{14, 15, 2, 10}} // x, y, w, d
     patrol := []geom.Point{{20, 20}}
     guard_defs := []mission.Guard_Def{
         {id = "guard", patrol = patrol},
     }
 
-    world := world_init(mission.Mission{
+    world := world_init(on_flat(mission.Mission{
         player_spawn = {10, 20},
-        buildings = buildings,
         guards = guard_defs,
-    })
+    }, ..buildings))
     defer world_destroy(&world)
 
     update(&world, Input{move = {1, 0}}, 0.1)
@@ -49,19 +57,16 @@ test_walking_player_is_heard_by_guard_without_line_of_sight :: proc(t: ^testing.
 test_sneaking_player_is_not_heard_at_walking_distance :: proc(t: ^testing.T) {
     // Same geometry as the walking test: ~9.6 units is inside the walking
     // noise radius (18) but outside the sneaking radius (6).
-    buildings := []geom.Rect{
-        {id = "blocker", x = 14, y = 15, w = 2, h = 10},
-    }
+    buildings := [][4]f32{{14, 15, 2, 10}} // x, y, w, d
     patrol := []geom.Point{{20, 20}}
     guard_defs := []mission.Guard_Def{
         {id = "guard", patrol = patrol},
     }
 
-    world := world_init(mission.Mission{
+    world := world_init(on_flat(mission.Mission{
         player_spawn = {10, 20},
-        buildings = buildings,
         guards = guard_defs,
-    })
+    }, ..buildings))
     defer world_destroy(&world)
 
     update(&world, Input{move = {1, 0}, sneak = true}, 0.1)
@@ -82,10 +87,10 @@ test_guard_with_clear_view_builds_suspicion_then_alerts :: proc(t: ^testing.T) {
         {id = "guard", patrol = patrol},
     }
 
-    world := world_init(mission.Mission{
+    world := world_init(on_flat(mission.Mission{
         player_spawn = {30, 20},
         guards = guard_defs,
-    })
+    }))
     defer world_destroy(&world)
 
     // 0.5s of sight is less than AWARENESS_DEFAULT.build_duration (1.25s).
@@ -111,14 +116,11 @@ test_guard_with_clear_view_builds_suspicion_then_alerts :: proc(t: ^testing.T) {
 
 @(test)
 test_player_input_is_stopped_by_mission_geometry :: proc(t: ^testing.T) {
-    buildings := []geom.Rect{
-        {id = "blocker", x = 14, y = 15, w = 2, h = 10},
-    }
+    buildings := [][4]f32{{14, 15, 2, 10}} // x, y, w, d
 
-    world := world_init(mission.Mission{
+    world := world_init(on_flat(mission.Mission{
         player_spawn = {10, 20},
-        buildings = buildings,
-    })
+    }, ..buildings))
     defer world_destroy(&world)
 
     // Hold right for 3 seconds: plenty of time to reach and push on the wall.
@@ -126,7 +128,8 @@ test_player_input_is_stopped_by_mission_geometry :: proc(t: ^testing.T) {
         update(&world, Input{move = {1, 0}}, 0.05)
     }
 
-    wall_face := f32(14) - world.player.radius
+    // on the map every body is MAP_BODY_RADIUS wide
+    wall_face := f32(14) - mission.MAP_BODY_RADIUS
 
     testing.expect(t, world.player.position.x > 12.5)
     testing.expect(t, world.player.position.x < wall_face + 0.001)

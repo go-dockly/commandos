@@ -20,8 +20,8 @@ Guard_Behaviour :: enum u8 {
 // Shared path-walking state used by patrol, investigation and recovery.
 Path_Follower :: struct {
     path:  []geom.Point,
-    // On a map: the floor height at each point, and the seconds a link
-    // (ladder, stairs) to that point takes, 0 walked. nil on 2D missions.
+    // The floor height at each point, and the seconds a link
+    // (ladder, stairs) to that point takes, 0 walked.
     heights:    []f32,
     link_times: []f32,
     link_spent: f32,        // seconds into the link being taken
@@ -57,7 +57,7 @@ Guard_Search :: struct {
 Guard :: struct {
     id:                 string,
     position:           geom.Point,
-    h:                  f32, // floor height, metres (0 on 2D missions)
+    h:                  f32, // floor height, metres
     route_h:            f32, // the floor its patrol is on (Guard_Def.height)
     facing:             geom.Point,
     awareness:          Guard_Awareness,
@@ -306,9 +306,9 @@ guards_init :: proc(lvl: ^mission.Mission) -> []Guard {
 }
 
 guards_destroy :: proc(guards: []Guard) {
-    for guard in guards {
-        delete(guard.patrol.route.path)
-        delete(guard.investigation.path)
+    for &guard in guards {
+        path_follower_clear(&guard.patrol.route)
+        path_follower_clear(&guard.investigation)
     }
     delete(guards)
 }

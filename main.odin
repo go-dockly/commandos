@@ -76,7 +76,8 @@ main :: proc() {
                         &world.level,
                         guard.position,
                         guard.patrol.points[guard.patrol.target_index],
-                        guard.radius,
+                        start_h = guard.h,
+                        goal_h = guard.route_h,
                     )
                 }
             }

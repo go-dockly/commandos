@@ -40,7 +40,7 @@ Player_Climb :: struct {
 
 Player :: struct {
     position: geom.Point,
-    h: f32,         // floor height on a map, metres; 0 on 2D missions
+    h: f32,         // floor height, metres
     crouched: bool, // sneaking is crouching: hidden behind low cover
     abilities: gamemap.Abilities,
     climb: Player_Climb,
@@ -163,7 +163,7 @@ player_update :: proc(
 
     bounds := mission.bounds(level)
     p.position.x = math.clamp(p.position.x, p.radius, bounds.width - p.radius)
-    p.position.y = math.clamp(p.position.y, p.radius, bounds.height - p.radius)
+    p.position.y = math.clamp(p.position.y, p.radius, bounds.depth - p.radius)
 
     interval := PLAYER_WALK_INTERVAL
     if sneaking {
@@ -194,9 +194,9 @@ player_stance :: proc(p: Player) -> gamemap.Stance {
 
 // Interact next to a link's end: starts taking the nearest one he may use
 // (a ladder up onto a roof, back down; a drop only downwards). true if he
-// did. Only on a map.
+// did.
 player_try_link :: proc(p: ^Player, level: ^mission.Mission) -> bool {
-    if !level.has_map || p.climb.active do return false
+    if p.climb.active do return false
     m := &level.game_map
     agent := gamemap.Agent{abilities = p.abilities}
     best, best_d := -1, LINK_REACH

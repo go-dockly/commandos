@@ -17,10 +17,10 @@ test_guard_touching_player_fails_the_mission :: proc(t: ^testing.T) {
         {id = "guard", patrol = patrol},
     }
 
-    world := world_init(mission.Mission{
+    world := world_init(on_flat(mission.Mission{
         player_spawn = {10, 20},
         guards = guard_defs,
-    })
+    }))
     defer world_destroy(&world)
 
     testing.expect(t, world.outcome == .PLAYING)
@@ -39,10 +39,10 @@ test_guard_just_outside_touch_distance_does_not_fail_the_mission :: proc(t: ^tes
     far_defs := []mission.Guard_Def{
         {id = "far", patrol = far_patrol},
     }
-    far_world := world_init(mission.Mission{
+    far_world := world_init(on_flat(mission.Mission{
         player_spawn = {10, 20},
         guards = far_defs,
-    })
+    }))
     defer world_destroy(&far_world)
 
     for _ in 0..<10 {
@@ -54,10 +54,10 @@ test_guard_just_outside_touch_distance_does_not_fail_the_mission :: proc(t: ^tes
     near_defs := []mission.Guard_Def{
         {id = "near", patrol = near_patrol},
     }
-    near_world := world_init(mission.Mission{
+    near_world := world_init(on_flat(mission.Mission{
         player_spawn = {10, 20},
         guards = near_defs,
-    })
+    }))
     defer world_destroy(&near_world)
 
     update(&near_world, Input{}, 0.05)
@@ -73,11 +73,11 @@ test_being_caught_at_extraction_is_a_failure_not_a_success :: proc(t: ^testing.T
         {id = "guard", patrol = patrol},
     }
 
-    world := world_init(mission.Mission{
+    world := world_init(on_flat(mission.Mission{
         player_spawn = {30, 20},
         extraction = {x = 30, y = 20, radius = 3},
         guards = guard_defs,
-    })
+    }))
     defer world_destroy(&world)
 
     update(&world, Input{}, 0.05)
@@ -98,11 +98,11 @@ test_restart_after_failure_returns_to_clean_initial_state :: proc(t: ^testing.T)
         {id = "guard", patrol = patrol},
     }
 
-    world := world_init(mission.Mission{
+    world := world_init(on_flat(mission.Mission{
         player_spawn = {10, 20},
         objective = {id = "documents", x = 12, y = 20},
         guards = guard_defs,
-    })
+    }))
     defer world_destroy(&world)
 
     update(&world, Input{}, 0.05)
@@ -129,10 +129,10 @@ test_alerted_guard_chases_stationary_player_until_it_catches_them :: proc(t: ^te
         {id = "guard", patrol = patrol},
     }
 
-    world := world_init(mission.Mission{
+    world := world_init(on_flat(mission.Mission{
         player_spawn = {30, 20},
         guards = guard_defs,
-    })
+    }))
     defer world_destroy(&world)
 
     frames := 0

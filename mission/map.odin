@@ -1,12 +1,11 @@
 package mission
 
-// Missions on the gameplay map (sandtable's docs/map_spec.md). A mission that
-// names a map in "map" plays on it: positions are map metres, every actor has
-// a floor height, movement and sight go through gamemap. Without one, the 2D
-// geometry below rules as before.
+// Missions play on the gameplay map (sandtable's docs/map_spec.md): positions
+// are map metres, every actor has a floor height, movement and sight go
+// through gamemap.
 //
 // On the map an actor is a body MAP_BODY_RADIUS wide (a person is about
-// 0.8 m across), whatever its 2D radius: it may stand anywhere its body's
+// 0.8 m across), whatever its own radius: it may stand anywhere its body's
 // cells have a floor within a step of its own.
 
 import "core:math"
@@ -16,18 +15,12 @@ import "../geom"
 
 MAP_BODY_RADIUS :: f32(0.4)
 
-has_map :: proc(lvl: ^Mission) -> bool {
-    return lvl.has_map
-}
-
 // Where a body standing at `point` on the floor at height h would stand:
 // the floor under its centre within a step of h, if every cell its body
 // covers has a floor within a step of that. Guards also stay out of
-// No_Guards cells. 2D missions: the geometry, h unchanged.
+// No_Guards cells. The radius is the caller's; on the map every body is
+// MAP_BODY_RADIUS wide.
 step_collides :: proc(lvl: ^Mission, point: geom.Point, radius: f32, h: f32, guard := false) -> (blocked: bool, new_h: f32) {
-    if !lvl.has_map {
-        return point_collides(lvl, point, radius), h
-    }
     m := &lvl.game_map
     agent := MAP_AGENT
     agent.guard = guard
@@ -57,9 +50,8 @@ step_collides :: proc(lvl: ^Mission, point: geom.Point, radius: f32, h: f32, gua
 MAP_AGENT :: gamemap.Agent{radius = MAP_BODY_RADIUS}
 
 // The floor height at a point nearest h: snaps an authored position onto the
-// map. 2D missions: 0.
+// map.
 floor_at :: proc(lvl: ^Mission, point: geom.Point, h: f32 = 0) -> (f32, bool) {
-    if !lvl.has_map do return 0, true
     n, ok := gamemap.node_at(&lvl.game_map, {point.x, point.y, h})
     if !ok do return 0, false
     floor, _ := gamemap.height(&lvl.game_map, n)
@@ -71,7 +63,6 @@ floor_at :: proc(lvl: ^Mission, point: geom.Point, h: f32 = 0) -> (f32, bool) {
 // For landing at the end of a ladder next to the wall it leans on.
 settle :: proc(lvl: ^Mission, point: geom.Point, h: f32) -> (geom.Point, f32, bool) {
     if blocked, nh := step_collides(lvl, point, MAP_BODY_RADIUS, h); !blocked do return point, nh, true
-    if !lvl.has_map do return point, h, false
     reach := lvl.game_map.cell
     for ring in 1 ..= 5 {
         r := reach * f32(ring) / 5

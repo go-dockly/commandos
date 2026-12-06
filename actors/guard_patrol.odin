@@ -29,7 +29,6 @@ guard_patrol_path_prepare :: proc(
         level,
         guard.position,
         guard.patrol.points[guard.patrol.target_index],
-        guard.radius,
         start_h = guard.h,
         goal_h = guard.route_h,
         guard = true,

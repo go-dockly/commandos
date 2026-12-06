@@ -6,14 +6,12 @@ import "core:math"
 import "core:mem"
 import "core:testing"
 import "core:time"
+import "../gamemap"
 import "../mission"
 import "../geom"
+import "../testmap"
 
 NAV_BENCH :: #config(NAV_BENCH, false)
-
-// Matches the player radius in actors.player_init. nav cannot import actors
-// (actors imports nav), so the value is repeated here.
-BENCH_AGENT_RADIUS :: f32(0.8)
 
 BENCH_BURST_FRAMES :: 20
 BENCH_FRAME_BUDGET_MS :: 16.6
@@ -23,12 +21,11 @@ bench_path :: proc(
     label: string,
     level: ^mission.Mission,
     start, goal: geom.Point,
-    radius: f32,
     iterations: int,
 ) {
-    warm := find_path(level, start, goal, radius)
+    warm := find_path(level, start, goal)
     found := warm.found
-    delete(warm.points)
+    path_destroy(&warm)
 
     total_us: f64
     min_us: f64 = 1e18
@@ -36,13 +33,13 @@ bench_path :: proc(
 
     for _ in 0..<iterations {
         began := time.tick_now()
-        path := find_path(level, start, goal, radius)
+        path := find_path(level, start, goal)
         us := time.duration_microseconds(time.tick_since(began))
 
         total_us += us
         min_us = min(min_us, us)
         max_us = max(max_us, us)
-        delete(path.points)
+        path_destroy(&path)
     }
 
     fmt.printf(
@@ -56,7 +53,6 @@ bench_burst :: proc(
     label: string,
     level: ^mission.Mission,
     start, goal: geom.Point,
-    radius: f32,
     paths_per_frame: int,
 ) {
     total_ms: f64
@@ -66,8 +62,8 @@ bench_burst :: proc(
         began := time.tick_now()
 
         for _ in 0..<paths_per_frame {
-            path := find_path(level, start, goal, radius)
-            delete(path.points)
+            path := find_path(level, start, goal)
+            path_destroy(&path)
         }
 
         ms := time.duration_milliseconds(time.tick_since(began))
@@ -84,21 +80,23 @@ bench_burst :: proc(
     )
 }
 
+// The free cell centre nearest a point: where a body can stand on the
+// ground.
 bench_nearest_open_cell :: proc(
     level: ^mission.Mission,
     target: geom.Point,
-    radius: f32,
 ) -> (geom.Point, bool) {
-    grid_w, grid_h := nav_grid_dims(level)
+    m := &level.game_map
     best := target
     best_dist_sq: f32 = 1e30
     found := false
 
-    for y in 0..<grid_h {
-        for x in 0..<grid_w {
-            candidate := nav_cell_center(x, y)
+    for y in 0..<m.h {
+        for x in 0..<m.w {
+            c := gamemap.cell_centre(m, x, y)
+            candidate := geom.Point{c.x, c.y}
 
-            if mission.point_collides(level, candidate, radius) {
+            if blocked, _ := mission.step_collides(level, candidate, mission.MAP_BODY_RADIUS, 0); blocked {
                 continue
             }
 
@@ -123,8 +121,6 @@ bench_navigation :: proc(t: ^testing.T) {
         return
     }
 
-    agent_radius := BENCH_AGENT_RADIUS
-
     outer := context.allocator
     backing := make([]byte, 8 * 1024 * 1024, outer)
     defer delete(backing, outer)
@@ -145,11 +141,11 @@ bench_navigation :: proc(t: ^testing.T) {
         return
     }
 
-    grid_w, grid_h := nav_grid_dims(&level)
+    defer mission.destroy(&level)
+    m := &level.game_map
     fmt.printf(
-        "nav bench | mission.json | grid %dx%d = %d cells | %d solid rects | %d solid circles\n",
-        grid_w, grid_h, grid_w * grid_h,
-        len(level.geometry.solids), len(level.geometry.circles),
+        "nav bench | mission.json | grid %dx%d = %d cells of %.2f m | %d features\n",
+        m.w, m.h, m.w * m.h, m.cell, len(m.features),
     )
 
     extraction_center := geom.Point{
@@ -160,7 +156,6 @@ bench_navigation :: proc(t: ^testing.T) {
     extraction_target, target_valid := bench_nearest_open_cell(
         &level,
         extraction_center,
-        agent_radius,
     )
 
     testing.expect(t, target_valid, "no open cell found near extraction")
@@ -180,14 +175,14 @@ bench_navigation :: proc(t: ^testing.T) {
 
     bench_path(
         t, "mission.json spawn -> extraction (long route)",
-        &level, level.player_spawn, extraction_target, agent_radius, 20,
+        &level, level.player_spawn, extraction_target, 20,
     )
 
     for guard_def in level.guards {
         if len(guard_def.patrol) >= 2 {
             bench_path(
                 t, "mission.json first guard patrol leg (short route)",
-                &level, guard_def.patrol[0], guard_def.patrol[1], agent_radius, 50,
+                &level, guard_def.patrol[0], guard_def.patrol[1], 50,
             )
             break
         }
@@ -196,41 +191,40 @@ bench_navigation :: proc(t: ^testing.T) {
     // Baseline and scaling tests: 8, 32 and 64 simultaneous replans.
     bench_burst(
         t, "mission.json baseline",
-        &level, level.player_spawn, extraction_target, agent_radius, 8,
+        &level, level.player_spawn, extraction_target, 8,
     )
     bench_burst(
         t, "mission.json medium stress",
-        &level, level.player_spawn, extraction_target, agent_radius, 32,
+        &level, level.player_spawn, extraction_target, 32,
     )
     bench_burst(
         t, "mission.json high stress",
-        &level, level.player_spawn, extraction_target, agent_radius, 64,
+        &level, level.player_spawn, extraction_target, 64,
     )
 
     {
-        empty := mission.Mission{}
-        defer geom.destroy(&empty.geometry)
+        em := testmap.flat(100, 100)
+        empty := testmap.level(&em)
+        defer mission.destroy(&empty)
 
         bench_path(
             t, "empty map corner -> corner",
-            &empty, {0.5, 0.5}, {99.5, 99.5}, agent_radius, 1,
+            &empty, {0.5, 0.5}, {99.5, 99.5}, 1,
         )
     }
 
     {
-        sealed := mission.Mission{
-            walls = {
-                geom.Wall{x = 85, y = 85, w = 10, h = 1},
-                geom.Wall{x = 85, y = 94, w = 10, h = 1},
-                geom.Wall{x = 85, y = 85, w = 1, h = 10},
-                geom.Wall{x = 94, y = 85, w = 1, h = 10},
-            },
-        }
-        defer geom.destroy(&sealed.geometry)
+        sm := testmap.flat(100, 100)
+        testmap.wall(&sm, 85, 85, 10, 1)
+        testmap.wall(&sm, 85, 94, 10, 1)
+        testmap.wall(&sm, 85, 85, 1, 10)
+        testmap.wall(&sm, 94, 85, 1, 10)
+        sealed := testmap.level(&sm)
+        defer mission.destroy(&sealed)
 
         bench_path(
             t, "sealed goal (unreachable, full-grid expansion)",
-            &sealed, {5.5, 5.5}, {90.5, 90.5}, agent_radius, 10,
+            &sealed, {5.5, 5.5}, {90.5, 90.5}, 10,
         )
     }
 }

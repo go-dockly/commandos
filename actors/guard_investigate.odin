@@ -40,7 +40,6 @@ guard_investigation_path_prepare :: proc(
         level,
         guard.position,
         target,
-        guard.radius,
         start_h = guard.h,
         goal_h = guard.h,
         guard = true,

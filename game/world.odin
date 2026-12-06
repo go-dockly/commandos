@@ -1,8 +1,6 @@
 package game
 
 import "../actors"
-import "../gamemap"
-import "../geom"
 import "../mission"
 
 // Everything the simulation owns while a mission is running.
@@ -43,9 +41,7 @@ world_reset :: proc(world: ^World) {
 
 world_destroy :: proc(world: ^World) {
     actors.guards_destroy(world.guards)
-    geom.destroy(&world.level.geometry)
-    if world.level.has_map do gamemap.destroy(&world.level.game_map)
-    world.level.has_map = false
+    mission.destroy(&world.level)
     world.guards = nil
 }
 

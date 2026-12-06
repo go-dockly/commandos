@@ -5,27 +5,14 @@ import "core:fmt"
 
 import "../mission"
 import "../geom"
+import "../testmap"
 
 @(test)
 test_guard_patrol_routes_around_adjacent_crates :: proc(t: ^testing.T) {
-    level := mission.Mission{
-        cover = {
-            geom.Cover{
-                kind = "crate",
-                x = 33,
-                y = 42,
-                w = 4,
-                h = 3,
-            },
-            geom.Cover{
-                kind = "crate",
-                x = 38,
-                y = 45,
-                w = 4,
-                h = 3,
-            },
-        },
-    }
+    m := testmap.flat(60, 60)
+    testmap.crate(&m, 33, 42, 4, 3)
+    testmap.crate(&m, 38, 45, 4, 3)
+    level := testmap.level(&m)
     defer mission.destroy(&level)
 
     guard := test_guard(
@@ -40,8 +27,8 @@ test_guard_patrol_routes_around_adjacent_crates :: proc(t: ^testing.T) {
     )
 
     guards := []Guard{guard}
-    defer delete(guards[0].investigation.path)
-    defer delete(guards[0].patrol.route.path)
+    defer path_follower_clear(&guards[0].investigation)
+    defer path_follower_clear(&guards[0].patrol.route)
 
     reached_waypoint := false
 
@@ -50,11 +37,7 @@ test_guard_patrol_routes_around_adjacent_crates :: proc(t: ^testing.T) {
 
         testing.expect(
             t,
-            !mission.point_collides(
-                &level,
-                guards[0].position,
-                guards[0].radius,
-            ),
+            !blocked_at(&level, guards[0].position),
         )
 
         if guards[0].patrol.target_index == 0 {
@@ -67,7 +50,7 @@ test_guard_patrol_routes_around_adjacent_crates :: proc(t: ^testing.T) {
         next := guards[0].patrol.route.path[guards[0].patrol.route.index]
         fmt.printfln("  next node: %.2f, %.2f", next.x, next.y)
         fmt.printfln("  next node blocked: %v",
-            mission.point_collides(&level, next, guards[0].radius),
+            blocked_at(&level, next),
         )
     }
     testing.expect(t, reached_waypoint)

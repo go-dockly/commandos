@@ -4,7 +4,7 @@ package game
 import "core:mem"
 import "core:testing"
 
-import "../actors"
+import "../gamemap"
 import "../mission"
 import "../nav"
 import "../geom"
@@ -18,25 +18,24 @@ import "../geom"
 // mission impossible. The hand-built missions in mission_flow_test.odin
 // cannot catch that.
 
-// True if some navigable cell centre within `reach` of `target` can be
-// reached from `from` by an agent of `agent_radius`, using the same A*
-// that the guards use.
+// True if some cell centre within `reach` of `target` can be reached from
+// `from` on the ground, using the same A* that the guards use.
 cell_within_reach :: proc(
     level: ^mission.Mission,
     from: geom.Point,
     target: geom.Point,
     reach: f32,
-    agent_radius: f32,
 ) -> bool {
-    grid_w, grid_h := nav.nav_grid_dims(level)
-    min_x := max(int(target.x - reach) - 1, 0)
-    max_x := min(int(target.x + reach) + 1, grid_w - 1)
-    min_y := max(int(target.y - reach) - 1, 0)
-    max_y := min(int(target.y + reach) + 1, grid_h - 1)
+    m := &level.game_map
+    min_x := max(int((target.x - reach) / m.cell) - 1, 0)
+    max_x := min(int((target.x + reach) / m.cell) + 1, m.w - 1)
+    min_y := max(int((target.y - reach) / m.cell) - 1, 0)
+    max_y := min(int((target.y + reach) / m.cell) + 1, m.h - 1)
 
     for y in min_y..=max_y {
         for x in min_x..=max_x {
-            centre := nav.nav_cell_center(x, y)
+            c := gamemap.cell_centre(m, x, y)
+            centre := geom.Point{c.x, c.y}
 
             dx := centre.x - target.x
             dy := centre.y - target.y
@@ -44,9 +43,9 @@ cell_within_reach :: proc(
                 continue
             }
 
-            // Cells inside solid geometry are rejected immediately by
-            // find_path, so only genuinely open cells cost a search.
-            path := nav.find_path(level, from, centre, agent_radius)
+            // Cells without a floor are rejected immediately by find_path,
+            // so only genuinely open cells cost a search.
+            path := nav.find_path(level, from, centre)
             if path.found {
                 return true
             }
@@ -54,6 +53,11 @@ cell_within_reach :: proc(
     }
 
     return false
+}
+
+spawn_blocked :: proc(level: ^mission.Mission) -> bool {
+    blocked, _ := mission.step_collides(level, level.player_spawn, mission.MAP_BODY_RADIUS, 0)
+    return blocked
 }
 
 @(test)
@@ -77,14 +81,13 @@ test_real_mission_objective_and_extraction_are_reachable_from_spawn :: proc(t: ^
     if !loaded {
         return
     }
-
-    player_radius := actors.player_init({}).radius
+    defer mission.destroy(&level)
 
     testing.expect(t, mission_has_objective(&level))
     testing.expect(t, level.extraction.radius > 0)
     testing.expect(
         t,
-        !mission.point_collides(&level, level.player_spawn, player_radius),
+        !spawn_blocked(&level),
         "player spawn is inside solid geometry",
     )
 
@@ -98,7 +101,6 @@ test_real_mission_objective_and_extraction_are_reachable_from_spawn :: proc(t: ^
             level.player_spawn,
             objective,
             OBJECTIVE_INTERACT_RADIUS,
-            player_radius,
         ),
         "no reachable position within OBJECTIVE_INTERACT_RADIUS of the objective",
     )
@@ -110,7 +112,6 @@ test_real_mission_objective_and_extraction_are_reachable_from_spawn :: proc(t: ^
             level.player_spawn,
             extraction,
             level.extraction.radius,
-            player_radius,
         ),
         "no reachable position inside the extraction zone",
     )

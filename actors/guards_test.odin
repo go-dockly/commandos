@@ -7,11 +7,33 @@ import "core:fmt"
 import "../mission"
 import "../nav"
 import "../geom"
+import "../testmap"
+
+// Guards that move need a map. Tests play on a flat testmap with their
+// positions offset by ORIGIN, so nobody starts on the map's edge: at(x, y)
+// is the point x, y metres from ORIGIN.
+ORIGIN :: geom.Point{20, 20}
+
+at :: proc(x, y: f32) -> geom.Point {
+    return {ORIGIN.x + x, ORIGIN.y + y}
+}
+
+// An open, flat 60 × 60 m map with nothing on it.
+open_level :: proc() -> mission.Mission {
+    m := testmap.flat(60, 60)
+    return testmap.level(&m)
+}
+
+// Whether a body would be blocked standing at a point on the ground.
+blocked_at :: proc(level: ^mission.Mission, p: geom.Point) -> bool {
+    blocked, _ := mission.step_collides(level, p, mission.MAP_BODY_RADIUS, 0)
+    return blocked
+}
 
 // Central test builder for Guard values. Keep all default field values
 // here so future Guard struct changes only need updating in one place.
 test_guard :: proc(
-    position: geom.Point = {0, 0},
+    position: geom.Point = ORIGIN,
     facing: geom.Point = {1, 0},
     awareness: Guard_Awareness = {},
     speed: f32 = 2,

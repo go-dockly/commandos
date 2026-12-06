@@ -4,7 +4,7 @@ package game
 // game.update with synthetic input: a guard patrols the street, sees over a
 // low wall but not someone crouching behind it, a guard on a roof sees over
 // it, and the player climbs a ladder onto a roof. Plus a mission that names
-// its map file, through mission.load.
+// its map file, through mission.load, and one without a map refused.
 //
 //   y
 //   0  +------------------------------------------------------------+
@@ -59,7 +59,6 @@ street_world :: proc(t: ^testing.T, spawn: geom.Point, guards: []mission.Guard_D
         player_spawn = spawn,
         guards = guards,
         game_map = street_map(t),
-        has_map = true,
     }
     return world_init(lvl)
 }
@@ -209,15 +208,14 @@ map_mission_from_files :: proc(t: ^testing.T) {
     defer os.remove(map_path)
     defer os.remove(gamemap.bin_path(map_path, context.temp_allocator))
     text := `{"id": "slice", "map": "slice.map.json", "playerSpawn": {"x": 24.5, "y": 10.5},
-        "guards": [{"id": "tower", "height": 6, "patrol": [{"x": 31.5, "y": 6.5}, {"x": 43.5, "y": 6.5}]}],
-        "buildings": [], "walls": [], "cover": []}`
+        "guards": [{"id": "tower", "height": 6, "patrol": [{"x": 31.5, "y": 6.5}, {"x": 43.5, "y": 6.5}]}]}`
     testing.expect(t, os.write_entire_file(mission_path, transmute([]byte)text) == nil)
     defer os.remove(mission_path)
 
     lvl, ok := mission.load(mission_path)
     testing.expect(t, ok, "loads")
     if !ok do return
-    testing.expect(t, lvl.has_map, "with its map")
+    testing.expect(t, len(lvl.game_map.layers) > 0, "with its map")
     testing.expect_value(t, mission.bounds(&lvl), geom.Bounds{60, 40})
     w := world_init(lvl)
     defer world_destroy(&w)
@@ -238,5 +236,12 @@ map_mission_from_files :: proc(t: ^testing.T) {
     defer os.remove(bad)
     _, bad_ok := mission.load(bad)
     testing.expect(t, !bad_ok, "a missing map is an error")
+
+    // and neither does one that names no map: there is no 2D fallback
+    no_map := strings.concatenate({mission_path, ".nomap.json"}, context.temp_allocator)
+    _ = os.write_entire_file(no_map, transmute([]byte)string(`{"playerSpawn": {"x": 1, "y": 1}}`))
+    defer os.remove(no_map)
+    _, no_map_ok := mission.load(no_map)
+    testing.expect(t, !no_map_ok, "a mission without a map is an error")
     _ = actors.LINK_REACH
 }

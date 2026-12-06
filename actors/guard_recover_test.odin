@@ -4,19 +4,13 @@ import "core:testing"
 
 import "../mission"
 import "../geom"
+import "../testmap"
 
 @(test)
 test_guard_recovery_routes_around_building :: proc(t: ^testing.T) {
-    level := mission.Mission{
-        buildings = {
-            geom.Rect{
-                x = 12,
-                y = 10,
-                w = 5,
-                h = 5,
-            },
-        },
-    }
+    m := testmap.flat(60, 60)
+    testmap.building(&m, 12, 10, 5, 5)
+    level := testmap.level(&m)
     defer mission.destroy(&level)
 
     guard := test_guard(
@@ -36,8 +30,8 @@ test_guard_recovery_routes_around_building :: proc(t: ^testing.T) {
     )
 
     guards := []Guard{guard}
-    defer delete(guards[0].investigation.path)
-    defer delete(guards[0].patrol.route.path)
+    defer path_follower_clear(&guards[0].investigation)
+    defer path_follower_clear(&guards[0].patrol.route)
 
     reached_waypoint := false
 
@@ -46,11 +40,7 @@ test_guard_recovery_routes_around_building :: proc(t: ^testing.T) {
 
         testing.expect(
             t,
-            !mission.point_collides(
-                &level,
-                guards[0].position,
-                guards[0].radius,
-            ),
+            !blocked_at(&level, guards[0].position),
         )
 
         if guards[0].awareness.state == .UNAWARE {
@@ -69,16 +59,10 @@ test_guard_recovery_routes_around_building :: proc(t: ^testing.T) {
 
 @(test)
 test_guard_recovery_does_not_reset_when_path_unreachable :: proc(t: ^testing.T) {
-    level := mission.Mission{
-        buildings = {
-            geom.Rect{
-                x = 20,
-                y = 0,
-                w = 2,
-                h = 100,
-            },
-        },
-    }
+    m := testmap.flat(60, 60)
+    // a wall across the whole map: the patrol point is on the far side
+    testmap.building(&m, 20, 0, 2, 60)
+    level := testmap.level(&m)
     defer mission.destroy(&level)
 
     guard := test_guard(
@@ -98,8 +82,8 @@ test_guard_recovery_does_not_reset_when_path_unreachable :: proc(t: ^testing.T) 
     )
 
     guards := []Guard{guard}
-    defer delete(guards[0].investigation.path)
-    defer delete(guards[0].patrol.route.path)
+    defer path_follower_clear(&guards[0].investigation)
+    defer path_follower_clear(&guards[0].patrol.route)
 
     for _ in 0..<100 {
         guard_update(guards, &level, 0.1)

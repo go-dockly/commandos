@@ -4,6 +4,7 @@ import "../actors"
 import "../game"
 import "../gamemap"
 import "../nav"
+import "../rail"
 import "../geom"
 
 import "vendor:wgpu"
@@ -44,7 +45,12 @@ Renderer :: struct {
     depth: draw.Depth,
     ground: draw.Solid_Mesh,
     edges: draw.Solid_Mesh,
+    rails: draw.Solid_Mesh,
+    machines: map[^rail.Vehicle]Machine,
 }
+
+// Falls on the models; the greybox round them is flat.
+SUN :: draw.Light{{-0.5, -1, -0.35}, 0.5}
 
 init :: proc(r: ^Renderer, g: ^gpu.Device, level: game.World) -> (ok: bool) {
     r.g = g
@@ -57,12 +63,20 @@ init :: proc(r: ^Renderer, g: ^gpu.Device, level: game.World) -> (ok: bool) {
     render_map(&shapes, &lvl.game_map)
     r.ground = draw.solid_mesh(g, shapes.opaque[:])
     r.edges = draw.solid_mesh(g, shapes.lines[:])
+
+    clear(&shapes.opaque)
+    for &t in lvl.railway.tracks do track_shapes(&shapes, &t)
+    r.rails = draw.solid_mesh(g, shapes.opaque[:])
+    for &v in lvl.railway.vehicles do r.machines[&v] = machine_make(g, &r.solid, v.model)
     return gpu.errors == 0 // a shader that does not compile is one, and printed
 }
 
 destroy :: proc(r: ^Renderer) {
     draw.solid_mesh_free(&r.ground)
     draw.solid_mesh_free(&r.edges)
+    draw.solid_mesh_free(&r.rails)
+    for _, &m in r.machines do machine_destroy(&m)
+    delete(r.machines)
     draw.depth_destroy(&r.depth)
     draw.canvas_destroy(&r.canvas)
     draw.solid_destroy(&r.solid)
@@ -97,6 +111,11 @@ frame :: proc(
     })
     draw.solid_add(&r.solid, r.ground, view_projection, 1, .Two_Sided)
     draw.solid_add(&r.solid, r.edges, view_projection, 1, .Lines)
+    draw.solid_add(&r.solid, r.rails, view_projection, 1, .Two_Sided)
+    for &t in state.trains {
+        train_add(&r.solid, &t.train, r.machines, view_projection, SUN)
+        steam_add(&r.solid, &t.train)
+    }
     world(&r.solid, state, debug_path)
     draw.solid_draw(r.g, &r.solid, pass, view_projection)
     wgpu.RenderPassEncoderEnd(pass)

@@ -7,6 +7,7 @@ package rail
 //   track.odin     a line on the map, asked by metres along it
 //   vehicle.odin   what a model's named parts say about it; its parts' places
 //   train.odin     vehicles in a row: moving, coupling, uncoupling
+//   run.odin       a train with stops to make
 //
 // One number drives everything: metres along the track. Where each vehicle
 // stands, how far its wheels have turned and where its rods are all follow
@@ -26,7 +27,8 @@ Track :: struct {
     closed: bool,
 }
 
-// A smooth line through the points, a point every `step` metres or so.
+// A smooth line through the points, a point every `step` metres or so; its
+// height goes evenly from one to the next.
 // closed: from the last back to the first.
 track_make :: proc(points: [][3]f32, closed := false, step := f32(0.5), allocator := context.allocator) -> (t: Track) {
     n := len(points)
@@ -38,7 +40,12 @@ track_make :: proc(points: [][3]f32, closed := false, step := f32(0.5), allocato
         a := points[(i + n - 1) % n] if closed || i > 0 else 2 * b - c
         d := points[(i + 2) % n] if closed || i + 2 < n else 2 * c - b
         pieces := max(int(linalg.length(c - b) / step + 0.5), 1)
-        for k in 0 ..< pieces do append(&out, curve(a, b, c, d, f32(k) / f32(pieces)))
+        for k in 0 ..< pieces {
+            u := f32(k) / f32(pieces)
+            p := curve(a, b, c, d, u)
+            p.z = b.z + (c.z - b.z) * u // evenly: the curve would dip before a rise
+            append(&out, p)
+        }
     }
     append(&out, points[0] if closed else points[n - 1])
 
@@ -90,4 +97,18 @@ track_at :: proc(t: ^Track, metres: f32) -> [3]f32 {
     }
     a, b := t.points[lo], t.points[lo + 1]
     return a + (b - a) * ((s - t.along[lo]) / max(t.along[lo + 1] - t.along[lo], 1e-6))
+}
+
+// Metres along to the track's point nearest p, on the map (its height aside),
+// and how far off that is.
+track_nearest :: proc(t: ^Track, p: [2]f32) -> (at, off: f32) {
+    off = max(f32)
+    for i in 0 ..< len(t.points) - 1 {
+        a, b := t.points[i].xy, t.points[i + 1].xy
+        along := b - a
+        u := clamp(linalg.dot(p - a, along) / max(linalg.dot(along, along), 1e-12), 0, 1)
+        d := linalg.length(a + along * u - p)
+        if d < off do at, off = t.along[i] + (t.along[i + 1] - t.along[i]) * u, d
+    }
+    return track_wrap(t, at), off
 }

@@ -1,0 +1,514 @@
+{
+	"format": "commandos-map",
+	"version": 1,
+	"bin": "map.bin",
+	"frame": {
+		"origin": [
+			0.0,
+			0.0
+		],
+		"size": [
+			140.0,
+			70.0
+		],
+		"yaw": 0.0,
+		"worldScale": 1.0,
+		"ground": 0.0
+	},
+	"cell": 1.0,
+	"w": 140,
+	"h": 70,
+	"layers": [
+		{
+			"name": "ground",
+			"x": 0,
+			"y": 0,
+			"w": 140,
+			"h": 70
+		}
+	],
+	"features": [
+		{
+			"id": "b:station",
+			"kind": "Building",
+			"footprint": [
+				[
+					[
+						54.0,
+						37.0
+					],
+					[
+						66.0,
+						37.0
+					],
+					[
+						66.0,
+						45.0
+					],
+					[
+						54.0,
+						45.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 6.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "b:shed",
+			"kind": "Building",
+			"footprint": [
+				[
+					[
+						82.0,
+						38.0
+					],
+					[
+						102.0,
+						38.0
+					],
+					[
+						102.0,
+						47.0
+					],
+					[
+						82.0,
+						47.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 5.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "b:box",
+			"kind": "Building",
+			"footprint": [
+				[
+					[
+						22.0,
+						33.0
+					],
+					[
+						26.0,
+						33.0
+					],
+					[
+						26.0,
+						37.0
+					],
+					[
+						22.0,
+						37.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 5.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "w:yard",
+			"kind": "Wall",
+			"footprint": [
+				[
+					[
+						104.0,
+						38.0
+					],
+					[
+						105.0,
+						38.0
+					],
+					[
+						105.0,
+						52.0
+					],
+					[
+						104.0,
+						52.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.2,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "w:fence",
+			"kind": "Wall",
+			"footprint": [
+				[
+					[
+						34.0,
+						45.0
+					],
+					[
+						54.0,
+						45.0
+					],
+					[
+						54.0,
+						46.0
+					],
+					[
+						34.0,
+						46.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.2,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate0",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						74.0,
+						33.0
+					],
+					[
+						76.0,
+						33.0
+					],
+					[
+						76.0,
+						35.0
+					],
+					[
+						74.0,
+						35.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate1",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						76.0,
+						34.0
+					],
+					[
+						78.0,
+						34.0
+					],
+					[
+						78.0,
+						35.0
+					],
+					[
+						76.0,
+						35.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.2,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate2",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						92.0,
+						32.0
+					],
+					[
+						95.0,
+						32.0
+					],
+					[
+						95.0,
+						34.0
+					],
+					[
+						92.0,
+						34.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate3",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						45.0,
+						33.0
+					],
+					[
+						47.0,
+						33.0
+					],
+					[
+						47.0,
+						35.0
+					],
+					[
+						45.0,
+						35.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate4",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						110.0,
+						34.0
+					],
+					[
+						113.0,
+						34.0
+					],
+					[
+						113.0,
+						36.0
+					],
+					[
+						110.0,
+						36.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.2,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate5",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						30.0,
+						40.0
+					],
+					[
+						32.0,
+						40.0
+					],
+					[
+						32.0,
+						42.0
+					],
+					[
+						30.0,
+						42.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate6",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						70.0,
+						20.0
+					],
+					[
+						73.0,
+						20.0
+					],
+					[
+						73.0,
+						22.0
+					],
+					[
+						70.0,
+						22.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate7",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						40.0,
+						16.0
+					],
+					[
+						43.0,
+						16.0
+					],
+					[
+						43.0,
+						19.0
+					],
+					[
+						40.0,
+						19.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.2,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:crate8",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						100.0,
+						14.0
+					],
+					[
+						102.0,
+						14.0
+					],
+					[
+						102.0,
+						18.0
+					],
+					[
+						100.0,
+						18.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		}
+	],
+	"links": [
+
+	],
+	"interiors": [
+
+	]
+}

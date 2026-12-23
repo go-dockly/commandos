@@ -1,11 +1,13 @@
 package render
 
+import "core:strings"
+
 import "../game"
 import "../../owgpu/draw"
 
 // 2D overlay, in points. Like render.odin, it only reads the World.
 hud_draw :: proc(c: ^draw.Canvas, world: game.World) {
-    draw.canvas_text(c, "OPERATION EAGLE NEST", 20, 20, 24, DARKGRAY)
+    draw.canvas_text(c, strings.to_upper(world.level.title, context.temp_allocator), 20, 20, 24, DARKGRAY)
     draw.canvas_text(c, "WASD: move   Ctrl: sneak (crouch)   Shift: run   E: interact, take a ladder   R: restart", 20, 54, 18, DARKGRAY)
     draw.canvas_text(c, "F: camera follow   P: calculate guard path   Shift + drag: pan   Trackpad scroll: zoom", 20, 78, 18, DARKGRAY)
 

@@ -1,0 +1,199 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "commandos testmap: a vehicle for the tests"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    8,
+    9,
+    10,
+    13
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "body",
+   "mesh": 0
+  },
+  {
+   "name": "driver_1",
+   "translation": [
+    0,
+    0.5,
+    2
+   ]
+  },
+  {
+   "name": "driver_2",
+   "translation": [
+    0,
+    0.5,
+    -2
+   ]
+  },
+  {
+   "name": "chimney_1",
+   "translation": [
+    0,
+    3,
+    3
+   ]
+  },
+  {
+   "name": "buffer_front",
+   "translation": [
+    0,
+    1,
+    4
+   ]
+  },
+  {
+   "name": "hook_front",
+   "translation": [
+    0,
+    1.1,
+    3.67
+   ]
+  },
+  {
+   "name": "link_end_front",
+   "translation": [
+    0,
+    -0.4,
+    0
+   ]
+  },
+  {
+   "name": "link_front",
+   "translation": [
+    0,
+    -0.36,
+    0
+   ],
+   "children": [
+    6
+   ]
+  },
+  {
+   "name": "shackle_front",
+   "translation": [
+    0,
+    1.1,
+    3.62
+   ],
+   "children": [
+    7
+   ]
+  },
+  {
+   "name": "buffer_rear",
+   "translation": [
+    0,
+    1,
+    -4
+   ]
+  },
+  {
+   "name": "hook_rear",
+   "translation": [
+    0,
+    1.1,
+    -3.67
+   ]
+  },
+  {
+   "name": "link_end_rear",
+   "translation": [
+    0,
+    -0.4,
+    0
+   ]
+  },
+  {
+   "name": "link_rear",
+   "translation": [
+    0,
+    -0.36,
+    0
+   ],
+   "children": [
+    11
+   ]
+  },
+  {
+   "name": "shackle_rear",
+   "translation": [
+    0,
+    1.1,
+    -3.62
+   ],
+   "children": [
+    12
+   ]
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0
+     },
+     "indices": 1
+    }
+   ]
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 168,
+   "uri": "data:application/octet-stream;base64,MzOzv2ZmZj8AAIDAMzOzP2ZmZj8AAIDAMzOzP2ZmZj8AAIBAMzOzv2ZmZj8AAIBAMzOzvwAAIEAAAIDAMzOzPwAAIEAAAIDAMzOzPwAAIEAAAIBAMzOzvwAAIEAAAIBAAAABAAIAAAACAAMABAAGAAUABAAHAAYAAAAFAAEAAAAEAAUAAQAGAAIAAQAFAAYAAgAHAAMAAgAGAAcAAwAEAAAAAwAHAAQA"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 96
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 96,
+   "byteLength": 72
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 8,
+   "type": "VEC3",
+   "min": [
+    -1.4,
+    0.9,
+    -4
+   ],
+   "max": [
+    1.4,
+    2.5,
+    4
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  }
+ ]
+}

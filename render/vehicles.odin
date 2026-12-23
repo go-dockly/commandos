@@ -1,5 +1,6 @@
 package render
 
+import "core:math"
 import "core:math/linalg"
 
 import "../rail"
@@ -64,6 +65,34 @@ train_add :: proc(s: ^draw.Solid, t: ^rail.Train, machines: map[^rail.Vehicle]Ma
         places := make([]draw.Mat4, len(c.vehicle.model.nodes), context.temp_allocator)
         rail.car_places(t, i, places)
         machine_add(s, &m, view_projection, places, light)
+    }
+}
+
+// A puff of steam out of every chimney at each stroke: two cylinders, both
+// ways, so four a turn of the drivers. Reckoned from where the train is and how
+// fast it goes, not kept: the k-th last stroke was so many metres ago, and the
+// puff has hung there since.
+steam_add :: proc(s: ^draw.Shapes, t: ^rail.Train) {
+    LIFE :: f32(2.2) // seconds
+    pace := abs(t.speed)
+    if pace < 0.2 do return
+    way := math.sign(t.speed)
+    for c, i in t.cars do if c.vehicle.driver > 0 {
+        stroke := math.TAU * c.vehicle.driver / 4
+        run := way * (-c.rolled if c.turned else c.rolled) // the train's way
+        since := run - math.floor(run / stroke) * stroke
+        for ago := since; ago < pace * LIFE; ago += stroke {
+            then := t^
+            then.front -= way * ago
+            place := rail.car_place(&then, i)
+            age := ago / pace
+            u := age / LIFE
+            for p in c.vehicle.chimneys {
+                at := (place * [4]f32{p.x, p.y, p.z, 1}).xyz
+                at.y += age * (3 - age / 2)
+                draw.shape_sphere(s, at, 0.35 + 1.1 * math.sqrt(u), {236, 236, 232, u8(110 * (1 - u))}, 8, 12)
+            }
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package game
 
 import "../actors"
 import "../mission"
+import "../rail"
 
 // Everything the simulation owns while a mission is running.
 // Rendering reads from a World; it never mutates one.
@@ -9,6 +10,7 @@ World :: struct {
     level: mission.Mission,
     player: actors.Player,
     guards: []actors.Guard,
+    trains: []rail.Run,
     objective_complete: bool,
     outcome: mission.Outcome,
 }
@@ -18,7 +20,8 @@ mission_has_objective :: proc(level: ^mission.Mission) -> bool {
 }
 
 // Builds a World from a loaded mission. The World takes the mission by
-// value; guards keep slice views into the mission's patrol data.
+// value; guards keep slice views into the mission's patrol data, trains
+// pointers to its tracks and vehicles.
 world_init :: proc(level: mission.Mission) -> World {
     world := World{level = level}
     world_reset(&world)
@@ -33,6 +36,8 @@ world_reset :: proc(world: ^World) {
     world.player = actors.player_init(world.level.player_spawn)
     world.player.h, _ = mission.floor_at(&world.level, world.level.player_spawn)
     world.guards = actors.guards_init(&world.level)
+    mission.trains_destroy(world.trains)
+    world.trains = mission.trains_make(&world.level)
 
     // A mission without an objective never gates extraction.
     world.objective_complete = !mission_has_objective(&world.level)
@@ -41,8 +46,9 @@ world_reset :: proc(world: ^World) {
 
 world_destroy :: proc(world: ^World) {
     actors.guards_destroy(world.guards)
+    mission.trains_destroy(world.trains)
     mission.destroy(&world.level)
-    world.guards = nil
+    world.guards, world.trains = nil, nil
 }
 
 // True when any guard overlaps the player. Being touched ends the mission

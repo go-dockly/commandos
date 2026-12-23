@@ -29,6 +29,10 @@ jobs:
         with:
           repository: go-dockly/owgpu
           path: owgpu
+      - uses: actions/checkout@v4
+        with:
+          repository: go-dockly/models
+          path: models
       - uses: ./owgpu/.github/actions/setup
       - name: Build
         working-directory: commandos
@@ -45,8 +49,10 @@ jobs:
         run: for p in gamemap rail actors nav game; do odin test $p; done
       - name: The game draws
         working-directory: commandos
-        run: xvfb-run -a -s "-screen 0 1280x1024x24" ./commandos --shot "$RUNNER_TEMP/eagle.png"
+        run: |
+          xvfb-run -a -s "-screen 0 1280x1024x24" ./commandos --shot "$RUNNER_TEMP/eagle.png"
+          xvfb-run -a -s "-screen 0 1280x1024x24" ./commandos mission/railway/mission.json --shot "$RUNNER_TEMP/railway.png"
       - uses: actions/upload-artifact@v4
         with:
-          name: picture
-          path: ${{ runner.temp }}/eagle.png
+          name: pictures
+          path: ${{ runner.temp }}/*.png

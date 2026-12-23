@@ -1,6 +1,7 @@
 package game
 
 import "../actors"
+import "../rail"
 
 // One frame of player intent. Defined in actors (player_update consumes it)
 // and re-exported here so callers can keep writing game.Input.
@@ -29,6 +30,9 @@ update :: proc(world: ^World, input: Input, dt: f32) {
     player := &world.player
     guards := world.guards
     lvl := &world.level
+
+    // 0. Trains run whatever anyone does.
+    for &t in world.trains do rail.run_update(&t, dt)
 
     // 1. Update player movement and deliver emitted footsteps. Interact
     //    next to a ladder (on a map) takes it instead of the objective.

@@ -15,6 +15,7 @@ Check out [owgpu](https://github.com/go-dockly/owgpu) beside this repository and
 ```
 odin build . -out:commandos -o:speed
 ./commandos                                                     # Operation Eagle Nest
+./commandos mission/railway/mission.json                        # one with a train; needs ../models
 ./commandos ../sandtable/levels/krakow/build/mission.json       # a mission sandtable exported
 ./commandos --shot picture.png                                  # the first frame as a picture, without a window
 for p in gamemap rail actors nav game; do odin test $p; done         # the simulation, without a window
@@ -48,17 +49,22 @@ The layered grid sandtable builds from a capture and the game plays on (sandtabl
 
 ## Trains (`rail/`)
 
-Vehicles coupled into trains on a track, as `gamemap` without a window, a clock or randomness, so sandtable can preview with it. `track.odin` is a line on the map measured in metres, `vehicle.odin` reads a vehicle from its model, `train.odin` moves, couples and uncouples.
+Vehicles coupled into trains on a track, as `gamemap` without a window, a clock or randomness, so sandtable can preview with it. `track.odin` is a line on the map measured in metres, `vehicle.odin` reads a vehicle from its model, `train.odin` moves, couples and uncouples, `run.odin` makes a train's stops.
 
 One number drives a train: the metres its front has come along the track. Places, wheels, rods and chains follow from it, so nothing slips and a saved train is a few numbers.
 
 A vehicle needs no file beside its model: the nodes' names say what it is (`wheel_1`, `driver_1`, `buffer_front`, `hook_rear`, `shackle_rear`, `link_rear`; the list is at the top of `vehicle.odin`). Models are in metres, face +z and stand with y = 0 on the rails; a wheel's radius is its axle's height.
 
+The mission places them (`mission/trains.odin`), in map metres like spawns and patrols: `vehicles` name the models, `tracks` are lines through points, which may lie outside the map, and `trains` have a place, a speed, cars and stops. A train or a stop goes to the track's nearest place to its `x`, `y`; rails lie on the ground unless a point gives its `h`. What cannot be right is refused with the reason. sandtable's export carries all three over from `mission.base.json`; model paths are relative to the exported mission.
+
+The models are in [models](https://github.com/go-dockly/models), checked out beside this repository.
+
 ```
-odin run tools/train          # one to drive, with the models in ../models/train
+./commandos mission/railway/mission.json    # a yard with a train that comes, waits and goes
+odin run tools/train                        # one to drive
 ```
 
-Not there yet: a track and trains in the mission file, points, and moving cars for sight and movement (`car_footprint` is what they will ask).
+Not there yet: points; and nobody notices a train: it blocks neither sight nor movement and runs nobody over (`car_footprint` is what they will ask).
 
 ## Test coverage already present
 
@@ -72,7 +78,8 @@ Not there yet: a track and trains in the mission file, points, and moving cars f
 | game_test.odin | Pipeline through `game.update` with synthetic input: footsteps heard without line of sight, sneaking quieter than walking, sight building suspicion into an alert, player input stopped by geometry |
 | mission_flow_test.odin | Objective interaction range and edge-triggering, extraction gating, missions without an objective, success and frozen world, restart returning to a clean state |
 | mission_failure_test.odin | A guard touching the player fails the mission, the exact touch distance, failure winning over extraction in the same frame, frozen world, restart after failure, and a full see-alert-chase-catch pipeline |
-| rail_test.odin | Rolling without sliding, both ways round; rods with the drivers at every quarter; buffers together and the chain on the hook, on a curve; uncoupling, rolling out, coupling again; the buffer stops; the gap across a ring's closing; footprints |
+| rail_test.odin | Rolling without sliding, both ways round; rods with the drivers at every quarter; buffers together and the chain on the hook, on a curve; uncoupling, rolling out, coupling again; the buffer stops; the gap across a ring's closing; footprints; halting on the spot at any frame length, once a lap; rails that rise without dipping |
+| trains_test.odin | Trains out of a mission file: on the ground, halting, going on, starting again with the mission; every way a train can be wrong, refused for its own reason |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 
 Do not add duplicate tests for these behaviours without first identifying a specific uncovered case. Prefer strengthening an existing regression test or adding an integration test that covers a real gap.

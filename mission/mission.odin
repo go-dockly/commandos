@@ -48,6 +48,7 @@ Guard_Def :: struct {
 }
 
 Mission :: struct {
+    title: string,
     player_spawn: geom.Point `json:"playerSpawn"`,
     extraction: Extraction,
     objective: Objective,
@@ -55,6 +56,11 @@ Mission :: struct {
     // The gameplay map, relative to the mission file. Required: sandtable
     // exports every mission with one, and positions are map metres.
     map_file: string `json:"map"`,
+    // The trains (trains.odin), and what they run with.
+    vehicles: []Vehicle_Def,
+    tracks: []Track_Def,
+    trains: []Train_Def,
+    railway: Railway `json:"-"`,
     // Filled by load from map_file, or by hand in tests.
     game_map: gamemap.Map `json:"-"`,
 }
@@ -92,12 +98,18 @@ load :: proc(path: string) -> (Mission, bool) {
         return {}, false
     }
     lvl.game_map = m
+    if problem := railway_load(&lvl, filepath.dir(path)); problem != "" {
+        fmt.eprintfln("mission: %s: %s", path, problem)
+        destroy(&lvl)
+        return {}, false
+    }
     return lvl, true
 }
 
-// Frees the map. Safe to call on a zero Mission. Does not free the guards
+// Frees the map and the railway. Safe to call on a zero Mission. Does not free the guards
 // slice: it may be a JSON allocation from load() or compound-literal data in
 // tests, and the two ownership paths are not distinguished yet.
 destroy :: proc(lvl: ^Mission) {
+    railway_destroy(&lvl.railway)
     gamemap.destroy(&lvl.game_map)
 }

@@ -259,3 +259,102 @@ a_gap_goes_the_short_way_round :: proc(t: ^testing.T) {
     testing.expect(t, near(train_gap(&ahead, &behind), 5, 0.01))
     testing.expect(t, train_couple(&ahead, &behind) && len(ahead.cars) == 2)
 }
+
+// Runs until it has halted so many times or the seconds are over; where.
+@(private = "file")
+halts :: proc(r: ^Run, seconds: f32, dt := f32(1.0 / 60)) -> [dynamic]f32 {
+    out := make([dynamic]f32, context.temp_allocator)
+    for _ in 0 ..< int(seconds / dt) {
+        was := r.waiting
+        run_update(r, dt)
+        if r.waiting && !was do append(&out, r.train.front)
+    }
+    return out
+}
+
+@(test)
+a_train_halts_at_its_stops_and_goes_on :: proc(t: ^testing.T) {
+    line := straight()
+    defer track_destroy(&line)
+    v := vehicle(driven = true)
+    defer vehicle_destroy(&v)
+    for dt in ([]f32{1.0 / 60, 0.1, 0.7}) { // and when frames are long
+        // the first lies behind it, the last keeps it
+        r := run_make(train_make(&line, 20, {{vehicle = &v}}), 8, {{at = 10, wait = 1}, {at = 80, wait = 3}, {at = 150, wait = -1}})
+        defer run_destroy(&r)
+        for r.train.front < 30 {
+            run_update(&r, dt)
+            if r.waiting do break
+        }
+        testing.expect(t, !r.waiting, "it halted for the stop behind it")
+        for dt < 0.05 && !r.waiting { // brakes, and no harder than they do
+            was := r.train.speed
+            run_update(&r, dt)
+            testing.expectf(t, r.train.speed > was - 1.1 * BRAKE * dt || was < 0.3, "from %v to %v at once", was, r.train.speed)
+        }
+        if r.waiting do testing.expect(t, near(r.train.front, 80, 0.03))
+        else do for !r.waiting do run_update(&r, dt)
+        at := make([dynamic]f32, context.temp_allocator)
+        append(&at, r.train.front)
+        for a in halts(&r, 120, dt) do append(&at, a)
+        testing.expect_value(t, len(at), 2)
+        if len(at) == 2 do testing.expectf(t, near(at[0], 80, 0.03) && near(at[1], 150, 0.03), "%v", at)
+        testing.expect(t, r.train.speed == 0 && r.waiting, "it should have stayed")
+    }
+}
+
+@(test)
+a_stop_on_a_ring_comes_round_again :: proc(t: ^testing.T) {
+    ring := circle(20)
+    defer track_destroy(&ring)
+    v := vehicle(driven = true)
+    defer vehicle_destroy(&v)
+    r := run_make(train_make(&ring, 100, {{vehicle = &v}}), 6, {{at = 30, wait = 2}}) // the closing comes before it
+    defer run_destroy(&r)
+    at := halts(&r, 100)
+    testing.expectf(t, len(at) >= 3, "%v", at)
+    for a in at do testing.expectf(t, near(a, 30, 0.03), "%v", at)
+    testing.expect(t, near(r.train.cars[0].rolled, 0, 0.1) == false && r.train.cars[0].rolled > 2 * ring.length)
+}
+
+@(test)
+the_nearest_place_of_a_track :: proc(t: ^testing.T) {
+    ring := circle(100)
+    defer track_destroy(&ring)
+    for s := f32(3); s < ring.length; s += 41 {
+        p := track_at(&ring, s).xy
+        at, off := track_nearest(&ring, p * 1.04) // 4 m outside
+        testing.expectf(t, near(at, s, 0.1) && near(off, 4, 0.1), "%v from %v, %v off", at, s, off)
+    }
+}
+
+// Level up to the foot of a rise and from its top on.
+@(test)
+rails_rise_without_dipping :: proc(t: ^testing.T) {
+    line := track_make({{0, 0, 1}, {40, 0, 1}, {60, 20, 3}, {60, 80, 3}})
+    defer track_destroy(&line)
+    last := f32(1)
+    for s := f32(0); s <= line.length; s += 0.5 {
+        z := track_at(&line, s).z
+        testing.expectf(t, z >= last - 1e-4 && z <= 3 + 1e-4, "%v after %v, at %v m", z, last, s)
+        last = z
+    }
+    testing.expect(t, near(track_at(&line, 39).z, 1) && near(last, 3, 0.01))
+}
+
+// One halt a lap, on the spot, however many steps a lap takes.
+@(test)
+long_laps_do_not_wear_a_stop_away :: proc(t: ^testing.T) {
+    ring := circle(160)
+    defer track_destroy(&ring)
+    v := vehicle(driven = true)
+    defer vehicle_destroy(&v)
+    for dt in ([]f32{1.0 / 30, 1.0 / 60, 1.0 / 144}) do for speed in ([]f32{7, 9, 13}) {
+        r := run_make(train_make(&ring, 40, {{vehicle = &v}}), speed, {{at = 138, wait = 5}})
+        defer run_destroy(&r)
+        at := halts(&r, 1000, dt)
+        laps := (1000 + 40 - 138 / speed) / (ring.length / speed + 5 + 13) // a halt costs it so much more
+        testing.expectf(t, abs(f32(len(at)) - laps) < 1.5, "%v s a frame, %v m/s: %d halts in %v laps", dt, speed, len(at), laps)
+        for a in at do testing.expectf(t, near(a, 138, 0.03), "%v s a frame, %v m/s: %v", dt, speed, at)
+    }
+}

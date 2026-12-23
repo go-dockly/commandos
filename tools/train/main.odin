@@ -10,7 +10,6 @@ package main
 //   LEFT RIGHT  turn the view, wheel zoom   back onto them: coupled again
 
 import "core:fmt"
-import "core:math"
 import "core:os"
 import "core:path/filepath"
 import "core:strconv"
@@ -25,15 +24,7 @@ import "../../camera"
 import "../../rail"
 import "../../render"
 
-SUN :: draw.Light{{-0.5, -1, -0.35}, 0.5}
 STEP :: f32(1.0 / 30)
-
-// One exhaust: two cylinders, both ways, so four a turn of the drivers.
-Puff :: struct {
-    at:  [3]f32,
-    age: f32,
-}
-PUFF_LIFE :: f32(2.2)
 
 main :: proc() {
     folder, shot, film := "../models/train", "", ""
@@ -87,34 +78,19 @@ main :: proc() {
     train := rail.train_make(&track, 60, {{vehicle = engine}, {vehicle = wagon}, {vehicle = torn}, {vehicle = wagon, turned = true}, {vehicle = torn, turned = true}, {vehicle = wagon}})
     train.target = 7
     cut: rail.Train
-    puffs: [dynamic]Puff
-    beat := f32(0)
 
     look := camera.init({0, 1.5, 0}, height)
     look.azimuth, look.min_view_height = turn, 2
     now := f64(0)
-    simulate :: proc(train, cut: ^rail.Train, puffs: ^[dynamic]Puff, beat: ^f32, dt: f32) {
+    simulate :: proc(train, cut: ^rail.Train, dt: f32) {
         rail.train_update(train, dt)
         rail.train_update(cut, dt)
         if len(cut.cars) > 0 && train.speed < cut.speed && rail.train_gap(train, cut) <= 0 {
             rail.train_couple(train, cut)
             train.target = 0
         }
-        #reverse for &p, i in puffs {
-            p.age += dt
-            p.at.y += (3 - p.age) * dt
-            if p.age > PUFF_LIFE do unordered_remove(puffs, i)
-        }
-        e := train.cars[0]
-        turns := math.floor(e.rolled / (math.TAU * e.vehicle.driver) * 4)
-        if turns != beat^ {
-            beat^ = turns
-            places := make([]rail.Mat4, len(e.vehicle.model.nodes), context.temp_allocator)
-            rail.car_places(train, 0, places)
-            for n, i in e.vehicle.model.nodes do if n.name == "chimney_1" || n.name == "chimney_2" do append(puffs, Puff{at = places[i][3].xyz})
-        }
     }
-    for ; now < at; now += f64(STEP) do simulate(&train, &cut, &puffs, &beat, STEP)
+    for ; now < at; now += f64(STEP) do simulate(&train, &cut, STEP)
 
     frame := 0
     for window.poll() {
@@ -125,7 +101,7 @@ main :: proc() {
         if window.pressed(.SPACE) && len(cut.cars) == 0 && len(train.cars) > 3 do cut, _ = rail.train_uncouple(&train, len(train.cars) - 3)
         if window.down(.LEFT) do look.azimuth -= 60 * dt
         if window.down(.RIGHT) do look.azimuth += 60 * dt
-        simulate(&train, &cut, &puffs, &beat, dt)
+        simulate(&train, &cut, dt)
         now += f64(dt)
 
         middle := rail.track_at(&track, train.front - behind)
@@ -145,13 +121,10 @@ main :: proc() {
                 colorAttachments = &wgpu.RenderPassColorAttachment{view = f.view, loadOp = .Clear, storeOp = .Store, depthSlice = wgpu.DEPTH_SLICE_UNDEFINED, clearValue = {0.45, 0.52, 0.36, 1}},
                 depthStencilAttachment = &wgpu.RenderPassDepthStencilAttachment{view = depth.view, depthLoadOp = .Clear, depthStoreOp = .Discard, depthClearValue = 1},
             })
-            draw.solid_add(&solid, line, vp, 1, .Two_Sided, SUN)
-            render.train_add(&solid, &train, machines, vp, SUN)
-            render.train_add(&solid, &cut, machines, vp, SUN)
-            for p in puffs {
-                u := p.age / PUFF_LIFE
-                draw.shape_sphere(&solid, p.at, 0.35 + 1.1 * math.sqrt(u), {236, 236, 232, u8(110 * (1 - u))}, 8, 12)
-            }
+            draw.solid_add(&solid, line, vp, 1, .Two_Sided, render.SUN)
+            render.train_add(&solid, &train, machines, vp, render.SUN)
+            render.train_add(&solid, &cut, machines, vp, render.SUN)
+            render.steam_add(&solid, &train)
             draw.solid_draw(g, &solid, pass, vp)
             wgpu.RenderPassEncoderEnd(pass)
             wgpu.RenderPassEncoderRelease(pass)

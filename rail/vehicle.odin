@@ -16,6 +16,7 @@ package rail
 //   shackle_front, _rear   the chain's first half, hanging, its node on its pin
 //     link_front, _rear    the second, its node where the two join
 //       link_end_front ..  empty: what goes over the hook
+//   chimney_1, chimney_2 ..  empty: where steam comes out
 //   anything else          stays, or is moved by the clip
 //
 // The clip "drive", if there is one, is one turn of driver_1 however long it
@@ -57,6 +58,7 @@ Vehicle :: struct {
     driver:   f32, // driver_1's radius; 0: it cannot pull
     drive:    int, // the clip; -1: none
     coupling: [End]Coupling,
+    chimneys: [][3]f32,
     mass:     f32, // for what happens when two trains meet; tonnes, or anything else
 }
 
@@ -108,11 +110,19 @@ vehicle_make :: proc(m: glb.Model, mass := f32(10)) -> (v: Vehicle, err: string)
     if v.length <= 0 do return {}, "buffer_front is not in front of buffer_rear"
     v.drive = glb.find_clip(m, "drive")
     v.wheels = wheels[:]
+    chimneys := make([dynamic][3]f32)
+    for n := 1; ; n += 1 {
+        i := glb.find(m, fmt.tprintf("chimney_%d", n))
+        if i < 0 do break
+        append(&chimneys, at[i][3].xyz)
+    }
+    v.chimneys = chimneys[:]
     return v, ""
 }
 
 vehicle_destroy :: proc(v: ^Vehicle) {
     delete(v.wheels)
+    delete(v.chimneys)
     glb.destroy(&v.model)
     v^ = {}
 }

@@ -3,7 +3,7 @@
 A small, deliberately readable infiltration sandbox for the Commandos-inspired prototype.
 
 **Last reviewed:** 2026-12-06
-**Repository:** algo-boyz/commandos
+**Repository:** [go-dockly/commandos](https://github.com/go-dockly/commandos)
 **Branch:** main
 **Engine/language:** Odin on WebGPU (`vendor:wgpu`), through [owgpu](https://github.com/go-dockly/owgpu)
 **Stage:** Greybox systems prototype; preparing the first playable mission
@@ -22,7 +22,7 @@ for p in gamemap actors nav game; do odin test $p; done         # the simulation
 
 ## Current baseline
 
-- Every mission plays on a gameplay map (see *Gameplay map* below), as sandtable exports it: `mission.load` refuses a mission without `"map"`. There is no 2D geometry any more; buildings, walls, cover and trees are map features with real heights.
+- Every mission plays on a gameplay map (see *Gameplay map* below), as [sandtable](https://github.com/go-dockly/sandtable) exports it: `mission.load` refuses a mission without `"map"`. There is no 2D geometry any more; buildings, walls, cover and trees are map features with real heights.
 - Operation Eagle Nest, the greybox mission, is a 100 × 100 m map (`mission/eagle/map.json`, generated once from its old 2D layout: barracks 4 m, watchtower 8 m, walls 2.5 m, crates 2 m, a 1 m barrel, trees with trunks and canopies from 3 m).
 - Shared mission collision queries used by movement and navigation.
 - Player movement and guard patrol behaviour.
@@ -33,20 +33,18 @@ for p in gamemap actors nav game; do odin test $p; done         # the simulation
 - Guard investigation, search pauses/scanning and return-to-patrol behaviour.
 - Grid-based A* navigation with obstacle avoidance and diagonal corner-cut prevention.
 - Regression coverage for pursuit steering, pursuit around obstacles, patrol/recovery navigation and the recent moving-target jitter issue.
-- A headless simulation entry point: `update(world, input, dt)`. `Input` is a plain struct filled from the keyboard in `main.odin`, and `World` owns the mission, player, guards and mission progress, so the whole simulation runs without a window.
+- A headless simulation entry point: `game.update(world, input, dt)`. `Input` is a plain struct filled from the keyboard in `main.odin`, and `World` owns the mission, player, guards and mission progress, so the whole simulation runs without a window.
 - The documents objective: modelled in mission data, completed by pressing E within `OBJECTIVE_INTERACT_RADIUS` of it.
 - Extraction gated on the objective, a success outcome that freezes the world, and restart (R) via `world_reset`.
 - Failure: any guard touching the player (overlapping circles) ends the mission as `FAILED`, whatever the guard's awareness state. The world freezes until restart.
 - Greybox feedback: objective marker, locked/unlocked extraction pad, objective status text and a mission-complete banner.
-- Rendering is separated from the simulation. `render.odin` (3D scene) and `hud.odin` (2D overlay) read a `World` by value and draw the map the rules use (floors at their heights, solid spans as boxes, links), so what you see is what blocks movement and sight, at its real height. `main.odin` is only the window, camera, input and frame loop. Only `main.odin`, `render.odin`, `hud.odin` and the `isometric` package touch the window and the GPU, through owgpu's `window/` and `draw/`.
-
-The README's original first-implementation checklist is therefore historical, not a list of work that is still wholly outstanding.
+- Rendering is separated from the simulation. `render/render.odin` (3D scene) and `render/hud.odin` (2D overlay) read a `World` by value and draw the map the rules use (floors at their heights, solid spans as boxes, links), so what you see is what blocks movement and sight, at its real height. `main.odin` is only the window, camera, input and frame loop. Only `main.odin` and the `render/` and `camera/` packages touch the window and the GPU, through owgpu's `window/` and `draw/`.
 
 ## Gameplay map (`gamemap/`)
 
-The layered grid sandtable builds from a capture and the game will play on (sandtable's `docs/map_spec.md`): layer 0 the ground, upper layers roofs and floors, solid spans per cell for sight, links (stairs, ladders, doors, windows, drops, climbs) between places walking can't join, and interiors as maps of their own. It holds the format (`.map.json` plus little-endian `.map.bin`), one A* over (layer, x, y) nodes and links, `can_see` (a 3D ray against spans) with stance heights, `visible` for drawing a cone, and the edits sandtable applies. No window, no clock, no randomness. sandtable imports it with `-collection:cmd=../commandos`.
+The layered grid sandtable builds from a capture and the game plays on (sandtable's `docs/map_spec.md`): layer 0 the ground, upper layers roofs and floors, solid spans per cell for sight, links (stairs, ladders, doors, windows, drops, climbs) between places walking can't join, and interiors as maps of their own. It holds the format (`.map.json` plus little-endian `.map.bin`), one A* over (layer, x, y) nodes and links, `can_see` (a 3D ray against spans) with stance heights, `visible` for drawing a cone, and the edits sandtable applies. No window, no clock, no randomness. sandtable imports it with `-collection:cmd=../commandos`.
 
-`odin test gamemap`: 14 tests. On a 400 × 400 cell town (200 m at 0.5 m) a corner-to-corner path takes about 40 ms with `-o:speed`, a 30 m cone under 1 ms. A mission that names a map (`"map": "krakow.map.json"`, as sandtable's export writes it) plays on it: positions are map metres, the player and guards have a floor height, movement is a body 0.8 m across that needs a floor within a 0.4 m step under it, guards route with gamemap's A* (stairs and ladders included), and sight is `gamemap.can_see_body` from a 1.7 m eye against the target's stance: sneaking crouches, so a low wall hides you. `E` next to a ladder's end takes it. A guard's `"height"` is the floor its patrol is on (a tower roof). `game/map_slice_test.odin` plays the slice headless: a patrol, sight over a low wall, a tower guard, the ladder, a guard following up it, and a mission loaded with its map files.
+`odin test gamemap`: 14 tests. On a 400 × 400 cell town (200 m at 0.5 m) a corner-to-corner path takes about 40 ms with `-o:speed`, a 30 m cone under 1 ms. A mission that names a map (`"map": "map.json"`, as sandtable's export writes it) plays on it: positions are map metres, the player and guards have a floor height, movement is a body 0.8 m across that needs a floor within a 0.4 m step under it, guards route with gamemap's A* (stairs and ladders included), and sight is `gamemap.can_see_body` from a 1.7 m eye against the target's stance: sneaking crouches, so a low wall hides you. `E` next to a ladder's end takes it. A guard's `"height"` is the floor its patrol is on (a tower roof). `game/map_slice_test.odin` plays the slice headless: a patrol, sight over a low wall, a tower guard, the ladder, a guard following up it, and a mission loaded with its map files.
 
 ## Test coverage already present
 
@@ -57,7 +55,7 @@ The layered grid sandtable builds from a capture and the game will play on (sand
 | perception_test.odin | Vision range, field of view, building occlusion, wall openings |
 | sound_test.odin | Noise intensity falloff, radius limits, hearing thresholds and invalid noise |
 | navigation_test.odin | Direct paths, building avoidance, diagonal corner rules, blocked goals and out-of-bounds positions |
-| game_test.odin | Pipeline through `game_update` with synthetic input: footsteps heard without line of sight, sneaking quieter than walking, sight building suspicion into an alert, player input stopped by geometry |
+| game_test.odin | Pipeline through `game.update` with synthetic input: footsteps heard without line of sight, sneaking quieter than walking, sight building suspicion into an alert, player input stopped by geometry |
 | mission_flow_test.odin | Objective interaction range and edge-triggering, extraction gating, missions without an objective, success and frozen world, restart returning to a clean state |
 | mission_failure_test.odin | A guard touching the player fails the mission, the exact touch distance, failure winning over extraction in the same frame, frozen world, restart after failure, and a full see-alert-chase-catch pipeline |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
@@ -66,16 +64,16 @@ Do not add duplicate tests for these behaviours without first identifying a spec
 
 ## Important implementation notes
 
-- mission.odin models player spawn, extraction location/radius, the documents objective, guard patrol definitions and the map the mission names; everything solid lives in the map.
+- `mission/mission.odin` models player spawn, extraction location/radius, the documents objective, guard patrol definitions and the map the mission names; everything solid lives in the map.
 - `mission.json` also contains `routes`, which the runtime Mission structure does not model. Treat them as design notes, not an implemented gameplay system.
 - Building interiors are solid on the map until a building gets an interior map, so the documents objective (inside the barracks) is reached from the building's outer face. `OBJECTIVE_INTERACT_RADIUS` is sized for that; revisit it if buildings gain walkable interiors.
 - A mission with no objective (empty id) has extraction available from the start.
 - Being caught is checked before the objective and extraction in `mission_progress_update`, so a guard touching the player on the same frame they reach extraction is a failure. Tests that walk the player across a map must keep guards off the route.
-- The guard tests exercise AI functions and update behaviour directly. `game_test.odin` and `mission_flow_test.odin` cover the pipeline and mission flow through `game_update` with synthetic input on small hand-built missions, each on a flat map from `testmap` (a package only tests import: flat ground plus buildings, walls and crates, stamped the way sandtable stamps a real map; actor tests offset their positions by `ORIGIN` so nobody starts on the map's edge); `mission_reachability_test.odin` covers the real `mission.json`, but only for reachability, not for a full playthrough.
-- Within one `game_update`, a heard footstep turns the guard towards the noise before the perception pass runs. A guard with a clear view of the player can therefore hear, turn and see in the same frame, and sight then replaces the sound as the last-known source.
+- The guard tests exercise AI functions and update behaviour directly. `game_test.odin` and `mission_flow_test.odin` cover the pipeline and mission flow through `game.update` with synthetic input on small hand-built missions, each on a flat map from `testmap` (a package only tests import: flat ground plus buildings, walls and crates, stamped the way sandtable stamps a real map; actor tests offset their positions by `ORIGIN` so nobody starts on the map's edge); `mission_reachability_test.odin` covers the real `mission.json`, but only for reachability, not for a full playthrough.
+- Within one `game.update`, a heard footstep turns the guard towards the noise before the perception pass runs. A guard with a clear view of the player can therefore hear, turn and see in the same frame, and sight then replaces the sound as the last-known source.
 - The current jitter regression checks moving-target pursuit over time and caps coarse direction changes at 80 over 400 updates. It is useful coverage, but the threshold is permissive and should be treated as a regression guard, not proof of perfect pursuit.
 - Navigation is gamemap's A* over (layer, x, y) nodes and links; `nav.find_path` wraps it for the actors. `navigation_bench_test.odin` is the measuring tool: it does nothing in a normal `odin test nav`, and `odin test nav -o:speed -define:NAV_BENCH=true -define:ODIN_TEST_NAMES=nav.bench_navigation -define:ODIN_TEST_THREADS=1` logs timings on Eagle Nest's map for a long route, a short patrol leg, an empty map, an unreachable goal and a burst of guards replanning in one frame. Last run (2026-12-06, Linux x86-64, `-o:speed`): spawn to extraction 0.21 ms, a patrol leg 0.07 ms, 8 replans in a frame 1.6 ms (9.5% of 16.6 ms), 64 replans 12.7 ms, an unreachable goal 3.9 ms.
-- Everything is still one Odin package (`main`). Splitting into `sim/`, `nav/`, `mission/` and `render/` directories is deferred: it needs exported names and moved tests, and is better done with a compiler in the loop than in one large patch.
+- Every folder is an Odin package: `game/` (the world and its update), `actors/`, `mission/`, `nav/`, `gamemap/` and `geom/` make up the simulation, `camera/` and `render/` show it, `testmap/` is for tests.
 - Keep gameplay geometry authoritative and independent of rendering. Gaussian splatting and production art remain later visual milestones, not prerequisites for the first playable mission.
 
 ## What is not yet a complete playable mission
@@ -114,11 +112,11 @@ Build the smallest complete loop using the existing greybox:
 - Work from the current main state unless a different branch is explicitly agreed.
 - Inspect the current implementation and tests before proposing new tests or changing behaviour.
 - Avoid duplicating existing coverage; identify the precise missing behaviour first.
-- Make one focused change at a time, run odin test ., and report the actual result.
+- Make one focused change at a time, run the tests (`odin test` on `gamemap`, `actors`, `nav` and `game`), and report the actual result.
 - Keep patches aligned with the current source files; do not assume an older file layout or enum/state model.
 - Preserve the separation between mission/gameplay geometry and rendering.
 - Update this document when a milestone materially changes what is implemented or what remains.
 
 ## Source of truth
 
-The code and tests on the reviewed branch are authoritative. The README describes the mission concept; Roadmap.md describes longer-term direction; this file records the current implementation baseline and the immediate next milestone.
+The code and tests on the reviewed branch are authoritative. [mission/eagle/README.md](mission/eagle/README.md) describes the mission; this file records the current implementation baseline and the immediate next milestone.

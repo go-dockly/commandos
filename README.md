@@ -17,7 +17,7 @@ odin build . -out:commandos -o:speed
 ./commandos                                                     # Operation Eagle Nest
 ./commandos ../sandtable/levels/krakow/build/mission.json       # a mission sandtable exported
 ./commandos --shot picture.png                                  # the first frame as a picture, without a window
-for p in gamemap actors nav game; do odin test $p; done         # the simulation, without a window
+for p in gamemap rail actors nav game; do odin test $p; done         # the simulation, without a window
 ```
 
 ## Current baseline
@@ -46,6 +46,20 @@ The layered grid sandtable builds from a capture and the game plays on (sandtabl
 
 `odin test gamemap`: 14 tests. On a 400 × 400 cell town (200 m at 0.5 m) a corner-to-corner path takes about 40 ms with `-o:speed`, a 30 m cone under 1 ms. A mission that names a map (`"map": "map.json"`, as sandtable's export writes it) plays on it: positions are map metres, the player and guards have a floor height, movement is a body 0.8 m across that needs a floor within a 0.4 m step under it, guards route with gamemap's A* (stairs and ladders included), and sight is `gamemap.can_see_body` from a 1.7 m eye against the target's stance: sneaking crouches, so a low wall hides you. `E` next to a ladder's end takes it. A guard's `"height"` is the floor its patrol is on (a tower roof). `game/map_slice_test.odin` plays the slice headless: a patrol, sight over a low wall, a tower guard, the ladder, a guard following up it, and a mission loaded with its map files.
 
+## Trains (`rail/`)
+
+Vehicles coupled into trains on a track, as `gamemap` without a window, a clock or randomness, so sandtable can preview with it. `track.odin` is a line on the map measured in metres, `vehicle.odin` reads a vehicle from its model, `train.odin` moves, couples and uncouples.
+
+One number drives a train: the metres its front has come along the track. Places, wheels, rods and chains follow from it, so nothing slips and a saved train is a few numbers.
+
+A vehicle needs no file beside its model: the nodes' names say what it is (`wheel_1`, `driver_1`, `buffer_front`, `hook_rear`, `shackle_rear`, `link_rear`; the list is at the top of `vehicle.odin`). Models are in metres, face +z and stand with y = 0 on the rails; a wheel's radius is its axle's height.
+
+```
+odin run tools/train          # one to drive, with the models in ../models/train
+```
+
+Not there yet: a track and trains in the mission file, points, and moving cars for sight and movement (`car_footprint` is what they will ask).
+
 ## Test coverage already present
 
 | Test file | Existing coverage |
@@ -58,6 +72,7 @@ The layered grid sandtable builds from a capture and the game plays on (sandtabl
 | game_test.odin | Pipeline through `game.update` with synthetic input: footsteps heard without line of sight, sneaking quieter than walking, sight building suspicion into an alert, player input stopped by geometry |
 | mission_flow_test.odin | Objective interaction range and edge-triggering, extraction gating, missions without an objective, success and frozen world, restart returning to a clean state |
 | mission_failure_test.odin | A guard touching the player fails the mission, the exact touch distance, failure winning over extraction in the same frame, frozen world, restart after failure, and a full see-alert-chase-catch pipeline |
+| rail_test.odin | Rolling without sliding, both ways round; rods with the drivers at every quarter; buffers together and the chain on the hook, on a curve; uncoupling, rolling out, coupling again; the buffer stops; the gap across a ring's closing; footprints |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 
 Do not add duplicate tests for these behaviours without first identifying a specific uncovered case. Prefer strengthening an existing regression test or adding an integration test that covers a real gap.
@@ -73,7 +88,7 @@ Do not add duplicate tests for these behaviours without first identifying a spec
 - Within one `game.update`, a heard footstep turns the guard towards the noise before the perception pass runs. A guard with a clear view of the player can therefore hear, turn and see in the same frame, and sight then replaces the sound as the last-known source.
 - The current jitter regression checks moving-target pursuit over time and caps coarse direction changes at 80 over 400 updates. It is useful coverage, but the threshold is permissive and should be treated as a regression guard, not proof of perfect pursuit.
 - Navigation is gamemap's A* over (layer, x, y) nodes and links; `nav.find_path` wraps it for the actors. `navigation_bench_test.odin` is the measuring tool: it does nothing in a normal `odin test nav`, and `odin test nav -o:speed -define:NAV_BENCH=true -define:ODIN_TEST_NAMES=nav.bench_navigation -define:ODIN_TEST_THREADS=1` logs timings on Eagle Nest's map for a long route, a short patrol leg, an empty map, an unreachable goal and a burst of guards replanning in one frame. Last run (2026-12-06, Linux x86-64, `-o:speed`): spawn to extraction 0.21 ms, a patrol leg 0.07 ms, 8 replans in a frame 1.6 ms (9.5% of 16.6 ms), 64 replans 12.7 ms, an unreachable goal 3.9 ms.
-- Every folder is an Odin package: `game/` (the world and its update), `actors/`, `mission/`, `nav/`, `gamemap/` and `geom/` make up the simulation, `camera/` and `render/` show it, `testmap/` is for tests.
+- Every folder is an Odin package: `game/` (the world and its update), `actors/`, `mission/`, `nav/`, `gamemap/`, `rail/` and `geom/` make up the simulation, `camera/` and `render/` show it, `testmap/` is for tests.
 - Keep gameplay geometry authoritative and independent of rendering. Gaussian splatting and production art remain later visual milestones, not prerequisites for the first playable mission.
 
 ## What is not yet a complete playable mission
@@ -112,7 +127,7 @@ Build the smallest complete loop using the existing greybox:
 - Work from the current main state unless a different branch is explicitly agreed.
 - Inspect the current implementation and tests before proposing new tests or changing behaviour.
 - Avoid duplicating existing coverage; identify the precise missing behaviour first.
-- Make one focused change at a time, run the tests (`odin test` on `gamemap`, `actors`, `nav` and `game`), and report the actual result.
+- Make one focused change at a time, run the tests (`odin test` on `gamemap`, `rail`, `actors`, `nav` and `game`), and report the actual result.
 - Keep patches aligned with the current source files; do not assume an older file layout or enum/state model.
 - Preserve the separation between mission/gameplay geometry and rendering.
 - Update this document when a milestone materially changes what is implemented or what remains.

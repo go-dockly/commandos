@@ -38,9 +38,11 @@ jobs:
         run: |
           odin check . -vet -vet-packages:main,camera,render
           odin check gamemap -no-entry-point -vet -strict-style
+          odin check rail -no-entry-point -vet -strict-style
+          odin check tools/train -vet -vet-packages:main,render,rail
       - name: Tests
         working-directory: commandos
-        run: for p in gamemap actors nav game; do odin test $p; done
+        run: for p in gamemap rail actors nav game; do odin test $p; done
       - name: The game draws
         working-directory: commandos
         run: xvfb-run -a -s "-screen 0 1280x1024x24" ./commandos --shot "$RUNNER_TEMP/eagle.png"

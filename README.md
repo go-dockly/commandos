@@ -5,8 +5,20 @@ A small, deliberately readable infiltration sandbox for the Commandos-inspired p
 **Last reviewed:** 2026-12-06
 **Repository:** algo-boyz/commandos
 **Branch:** main
-**Engine/language:** Raylib + Odin
+**Engine/language:** Odin on WebGPU (`vendor:wgpu`), through [owgpu](https://github.com/go-dockly/owgpu)
 **Stage:** Greybox systems prototype; preparing the first playable mission
+
+## Build and run
+
+Check out [owgpu](https://github.com/go-dockly/owgpu) beside this repository and set up the toolchain as its README says. Then
+
+```
+odin build . -out:commandos -o:speed
+./commandos                                                     # Operation Eagle Nest
+./commandos ../sandtable/levels/krakow/build/mission.json       # a mission sandtable exported
+./commandos --shot picture.png                                  # the first frame as a picture, without a window
+for p in gamemap actors nav game; do odin test $p; done         # the simulation, without a window
+```
 
 ## Current baseline
 
@@ -21,18 +33,18 @@ A small, deliberately readable infiltration sandbox for the Commandos-inspired p
 - Guard investigation, search pauses/scanning and return-to-patrol behaviour.
 - Grid-based A* navigation with obstacle avoidance and diagonal corner-cut prevention.
 - Regression coverage for pursuit steering, pursuit around obstacles, patrol/recovery navigation and the recent moving-target jitter issue.
-- A headless simulation entry point: `update(world, input, dt)`. `Input` is a plain struct filled from the keyboard in `main.odin`, and `World` owns the mission, player, guards and mission progress, so the whole simulation runs without raylib input.
+- A headless simulation entry point: `update(world, input, dt)`. `Input` is a plain struct filled from the keyboard in `main.odin`, and `World` owns the mission, player, guards and mission progress, so the whole simulation runs without a window.
 - The documents objective: modelled in mission data, completed by pressing E within `OBJECTIVE_INTERACT_RADIUS` of it.
 - Extraction gated on the objective, a success outcome that freezes the world, and restart (R) via `world_reset`.
 - Failure: any guard touching the player (overlapping circles) ends the mission as `FAILED`, whatever the guard's awareness state. The world freezes until restart.
 - Greybox feedback: objective marker, locked/unlocked extraction pad, objective status text and a mission-complete banner.
-- Rendering is separated from the simulation. `render.odin` (3D scene) and `hud.odin` (2D overlay) read a `World` by value and draw the map the rules use (floors at their heights, solid spans as boxes, links), so what you see is what blocks movement and sight, at its real height. `main.odin` is only the window, camera, input and frame loop. Raylib is imported only by `main.odin`, `render.odin`, `hud.odin` and the `isometric` package.
+- Rendering is separated from the simulation. `render.odin` (3D scene) and `hud.odin` (2D overlay) read a `World` by value and draw the map the rules use (floors at their heights, solid spans as boxes, links), so what you see is what blocks movement and sight, at its real height. `main.odin` is only the window, camera, input and frame loop. Only `main.odin`, `render.odin`, `hud.odin` and the `isometric` package touch the window and the GPU, through owgpu's `window/` and `draw/`.
 
 The README's original first-implementation checklist is therefore historical, not a list of work that is still wholly outstanding.
 
 ## Gameplay map (`gamemap/`)
 
-The layered grid sandtable builds from a capture and the game will play on (sandtable's `docs/map_spec.md`): layer 0 the ground, upper layers roofs and floors, solid spans per cell for sight, links (stairs, ladders, doors, windows, drops, climbs) between places walking can't join, and interiors as maps of their own. It holds the format (`.map.json` plus little-endian `.map.bin`), one A* over (layer, x, y) nodes and links, `can_see` (a 3D ray against spans) with stance heights, `visible` for drawing a cone, and the edits sandtable applies. No raylib, no clock, no randomness. sandtable imports it with `-collection:cmd=../commandos`.
+The layered grid sandtable builds from a capture and the game will play on (sandtable's `docs/map_spec.md`): layer 0 the ground, upper layers roofs and floors, solid spans per cell for sight, links (stairs, ladders, doors, windows, drops, climbs) between places walking can't join, and interiors as maps of their own. It holds the format (`.map.json` plus little-endian `.map.bin`), one A* over (layer, x, y) nodes and links, `can_see` (a 3D ray against spans) with stance heights, `visible` for drawing a cone, and the edits sandtable applies. No window, no clock, no randomness. sandtable imports it with `-collection:cmd=../commandos`.
 
 `odin test gamemap`: 14 tests. On a 400 × 400 cell town (200 m at 0.5 m) a corner-to-corner path takes about 40 ms with `-o:speed`, a 30 m cone under 1 ms. A mission that names a map (`"map": "krakow.map.json"`, as sandtable's export writes it) plays on it: positions are map metres, the player and guards have a floor height, movement is a body 0.8 m across that needs a floor within a 0.4 m step under it, guards route with gamemap's A* (stairs and ladders included), and sight is `gamemap.can_see_body` from a 1.7 m eye against the target's stance: sneaking crouches, so a low wall hides you. `E` next to a ladder's end takes it. A guard's `"height"` is the floor its patrol is on (a tower roof). `game/map_slice_test.odin` plays the slice headless: a patrol, sight over a low wall, a tower guard, the ladder, a guard following up it, and a mission loaded with its map files.
 

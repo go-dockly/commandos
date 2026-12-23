@@ -1,0 +1,50 @@
+name: ci
+
+# Every push to main and pull request, headless on Linux. The simulation needs
+# no window: every package but main is tested without one, gamemap (the gameplay
+# map shared with sandtable) with -vet -strict-style. Then the game itself: its
+# first frame on lavapipe (Mesa's CPU Vulkan) under Xvfb.
+#
+# The toolchain is owgpu's action, from its checkout.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: commandos
+      - uses: actions/checkout@v4
+        with:
+          repository: go-dockly/owgpu
+          path: owgpu
+      - uses: ./owgpu/.github/actions/setup
+      - name: Build
+        working-directory: commandos
+        run: odin build . -out:commandos -o:speed
+      - name: Vet
+        working-directory: commandos
+        run: |
+          odin check . -vet -vet-packages:main,camera,render
+          odin check gamemap -no-entry-point -vet -strict-style
+      - name: Tests
+        working-directory: commandos
+        run: for p in gamemap actors nav game; do odin test $p; done
+      - name: The game draws
+        working-directory: commandos
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ./commandos --shot "$RUNNER_TEMP/eagle.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: picture
+          path: ${{ runner.temp }}/eagle.png

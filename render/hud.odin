@@ -1,19 +1,19 @@
 package render
 
 import "../game"
-import rl "vendor:raylib"
+import "../../owgpu/draw"
 
-// 2D overlay. Call after EndMode3D. Like render.odin, it only reads the World.
-hud_draw :: proc(world: game.World) {
-    rl.DrawText("OPERATION EAGLE NEST", 20, 20, 24, rl.DARKGRAY)
-    rl.DrawText("WASD: move   Ctrl: sneak (crouch)   Shift: run   E: interact, take a ladder   R: restart", 20, 54, 18, rl.DARKGRAY)
-    rl.DrawText("F: camera follow   P: calculate guard path   Shift + drag: pan   Trackpad scroll: zoom", 20, 78, 18, rl.DARKGRAY)
+// 2D overlay, in points. Like render.odin, it only reads the World.
+hud_draw :: proc(c: ^draw.Canvas, world: game.World) {
+    draw.canvas_text(c, "OPERATION EAGLE NEST", 20, 20, 24, DARKGRAY)
+    draw.canvas_text(c, "WASD: move   Ctrl: sneak (crouch)   Shift: run   E: interact, take a ladder   R: restart", 20, 54, 18, DARKGRAY)
+    draw.canvas_text(c, "F: camera follow   P: calculate guard path   Shift + drag: pan   Trackpad scroll: zoom", 20, 78, 18, DARKGRAY)
 
     if world.level.objective.id != "" {
         if world.objective_complete {
-            rl.DrawText("OBJECTIVE COMPLETE - reach the extraction zone", 20, 102, 20, rl.DARKGREEN)
+            draw.canvas_text(c, "OBJECTIVE COMPLETE - reach the extraction zone", 20, 102, 20, DARKGREEN)
         } else {
-            rl.DrawText("OBJECTIVE: retrieve the documents (press E near them)", 20, 102, 20, rl.DARKGRAY)
+            draw.canvas_text(c, "OBJECTIVE: retrieve the documents (press E near them)", 20, 102, 20, DARKGRAY)
         }
     }
 
@@ -21,8 +21,8 @@ hud_draw :: proc(world: game.World) {
     case .PLAYING:
         // No banner while the mission is running.
     case .SUCCESS:
-        rl.DrawText("MISSION COMPLETE - press R to restart", 20, 134, 30, rl.DARKGREEN)
+        draw.canvas_text(c, "MISSION COMPLETE - press R to restart", 20, 134, 30, DARKGREEN)
     case .FAILED:
-        rl.DrawText("CAUGHT - press R to restart", 20, 134, 30, rl.MAROON)
+        draw.canvas_text(c, "CAUGHT - press R to restart", 20, 134, 30, MAROON)
     }
 }

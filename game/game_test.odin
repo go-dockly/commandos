@@ -7,7 +7,7 @@ import "../geom"
 import "../testmap"
 
 // These tests drive game_update with synthetic Input, so they cover the
-// player -> noise/perception -> awareness -> guard pipeline without raylib
+// player -> noise/perception -> awareness -> guard pipeline without a window
 // input. Unit-level behaviour of each stage lives in its own *_test.odin.
 
 // A mission on a flat 100 × 100 m map, with buildings as x, y, w, d

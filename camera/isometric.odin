@@ -2,11 +2,13 @@
 package camera
 
 import "core:math"
-import rl "vendor:raylib"
+
+import "../../owgpu/draw"
+import "../../owgpu/window"
 
 Isometric :: struct {
-    camera: rl.Camera3D,
-    target: rl.Vector3,
+    position: [3]f32,
+    target: [3]f32,
     azimuth: f32,
     elevation: f32,
     view_height: f32,
@@ -16,7 +18,6 @@ Isometric :: struct {
     pan_speed: f32,
     follows: bool,
     dragging: bool,
-    previous_mouse: rl.Vector2,
 }
 
 DEFAULT_AZIMUTH :: 45.0
@@ -24,7 +25,7 @@ DEFAULT_ELEVATION :: 38.0
 DEFAULT_VIEW_HEIGHT :: 32.0
 
 init :: proc(
-    target: rl.Vector3 = {0, 0, 0},
+    target: [3]f32 = {0, 0, 0},
     view_height: f32 = DEFAULT_VIEW_HEIGHT,
 ) -> Isometric {
     c := Isometric{
@@ -39,10 +40,6 @@ init :: proc(
         follows = false,
     }
 
-    c.camera.up = {0, 1, 0}
-    c.camera.fovy = view_height
-    c.camera.projection = rl.CameraProjection.ORTHOGRAPHIC
-
     rebuild(&c)
     return c
 }
@@ -54,20 +51,27 @@ rebuild :: proc(c: ^Isometric) {
     distance := max(c.view_height * 1.5, 30.0)
     horizontal := distance * math.cos(el)
 
-    c.camera.position = {
+    c.position = {
         c.target.x + horizontal * math.sin(az),
         c.target.y + distance * math.sin(el),
         c.target.z + horizontal * math.cos(az),
     }
+}
 
-    c.camera.target = c.target
-    c.camera.fovy = c.view_height
-    c.camera.projection = rl.CameraProjection.ORTHOGRAPHIC
+NEAR :: 0.05
+FAR  :: 1000
+
+// Projection times view, for a picture of this width over height. Clip depth
+// 0 to 1, as WebGPU has it.
+view_projection :: proc(c: Isometric, aspect: f32) -> draw.Mat4 {
+    half := c.view_height * 0.5
+    return draw.ortho(-half * aspect, half * aspect, -half, half, NEAR, FAR) *
+        draw.look_at(c.position, c.target, {0, 1, 0})
 }
 
 follow :: proc(
     c: ^Isometric,
-    target: rl.Vector3,
+    target: [3]f32,
     dt: f32,
 ) {
     if !c.follows do return
@@ -82,7 +86,7 @@ follow :: proc(
 }
 
 update :: proc(c: ^Isometric, dt: f32) {
-    wheel := rl.GetMouseWheelMove()
+    wheel := window.wheel().y
 
     if wheel != 0 {
         c.view_height = math.clamp(
@@ -92,32 +96,24 @@ update :: proc(c: ^Isometric, dt: f32) {
         )
     }
 
-    mouse := rl.GetMousePosition()
-
-    shift_down := rl.IsKeyDown(rl.KeyboardKey.LEFT_SHIFT) ||
-              rl.IsKeyDown(rl.KeyboardKey.RIGHT_SHIFT)
-
-    if shift_down && rl.IsMouseButtonDown(rl.MouseButton.LEFT) {
+    if window.shift_down() && window.button_down(.LEFT) {
         if !c.dragging {
-            c.previous_mouse = mouse
             c.dragging = true
         } else {
-            delta := mouse - c.previous_mouse
-            c.previous_mouse = mouse
+            delta := window.mouse_delta()
+            size := window.size()
 
-            aspect := f32(rl.GetScreenWidth()) /
-                max(f32(rl.GetScreenHeight()), 1.0)
+            aspect := size.x / max(size.y, 1.0)
 
-            world_per_pixel := c.view_height /
-                max(f32(rl.GetScreenHeight()), 1.0)
+            world_per_pixel := c.view_height / max(size.y, 1.0)
 
             az := c.azimuth * math.PI / 180.0
 
-            right := rl.Vector3{
+            right := [3]f32{
                 math.cos(az), 0, -math.sin(az),
             }
 
-            forward := rl.Vector3{
+            forward := [3]f32{
                 -math.sin(az), 0, -math.cos(az),
             }
 

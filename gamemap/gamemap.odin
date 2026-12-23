@@ -19,7 +19,7 @@ package gamemap
 // frame's ground reference. Cells are `cell` metres square; cell (x, y)
 // covers [x, x+1) * cell by [y, y+1) * cell.
 //
-// No raylib, no clock, no randomness: the same map and inputs give the same
+// No window, no clock, no randomness: the same map and inputs give the same
 // answer on every machine. sandtable previews with this package and the game
 // runs on it, so what the editor shows is what guards will do.
 //

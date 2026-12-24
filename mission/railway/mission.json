@@ -14,7 +14,8 @@
   "vehicles": [
     { "id": "engine", "model": "../../../models/train/locomotive.glb", "mass": 90 },
     { "id": "wagon", "model": "../../../models/train/freight_wagon_open.glb", "mass": 12 },
-    { "id": "torn", "model": "../../../models/train/freight_wagon_open_torn.glb", "mass": 11 }
+    { "id": "torn", "model": "../../../models/train/freight_wagon_open_torn.glb", "mass": 11 },
+    { "id": "covered", "model": "../../../models/train/freight_wagon_covered.glb", "mass": 24 }
   ],
   "tracks": [
     { "id": "main", "closed": true, "points": [
@@ -25,7 +26,7 @@
   ],
   "trains": [
     { "id": "supply", "track": "main", "x": 0, "y": 28.5, "speed": 9,
-      "cars": [ { "vehicle": "engine" }, { "vehicle": "wagon" }, { "vehicle": "torn" }, { "vehicle": "wagon", "turned": true }, { "vehicle": "wagon" } ],
+      "cars": [ { "vehicle": "engine" }, { "vehicle": "covered" }, { "vehicle": "wagon" }, { "vehicle": "torn", "turned": true }, { "vehicle": "covered", "turned": true } ],
       "stops": [ { "x": 98, "y": 28.5, "wait": 25 } ] }
   ]
 }

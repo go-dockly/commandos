@@ -17,10 +17,11 @@ package rail
 //     link_front, _rear    the second, its node where the two join
 //       link_end_front ..  empty: what goes over the hook
 //   chimney_1, chimney_2 ..  empty: where steam comes out
-//   anything else          stays, or is moved by the clip
+//   anything else          stays, or is moved by a clip
 //
 // The clip "drive", if there is one, is one turn of driver_1 however long it
-// lasts: the rods.
+// lasts: the rods. The clip "doors", if there is one, opens them from its first
+// key to its last; run.odin plays it at a stop, and back before it leaves.
 
 import "core:fmt"
 import "core:math"
@@ -57,6 +58,7 @@ Vehicle :: struct {
     wheels:   []Wheel,
     driver:   f32, // driver_1's radius; 0: it cannot pull
     drive:    int, // the clip; -1: none
+    doors:    int, // the same
     coupling: [End]Coupling,
     chimneys: [][3]f32,
     mass:     f32, // for what happens when two trains meet; tonnes, or anything else
@@ -109,6 +111,7 @@ vehicle_make :: proc(m: glb.Model, mass := f32(10)) -> (v: Vehicle, err: string)
     v.length = v.buffers[.Front] - v.buffers[.Rear]
     if v.length <= 0 do return {}, "buffer_front is not in front of buffer_rear"
     v.drive = glb.find_clip(m, "drive")
+    v.doors = glb.find_clip(m, "doors")
     v.wheels = wheels[:]
     chimneys := make([dynamic][3]f32)
     for n := 1; ; n += 1 {
@@ -129,8 +132,8 @@ vehicle_destroy :: proc(v: ^Vehicle) {
 
 // Every node's place in the vehicle after it ran `rolled` metres forwards.
 // hung: for each end, where the end of its chain is held, in the vehicle (the
-// neighbour's hook); nil: it hangs.
-vehicle_places :: proc(v: ^Vehicle, rolled: f32, hung: [End]Maybe([3]f32), out: []Mat4) {
+// neighbour's hook); nil: it hangs. doors: 0 shut to 1 open.
+vehicle_places :: proc(v: ^Vehicle, rolled: f32, hung: [End]Maybe([3]f32), out: []Mat4, doors := f32(0)) {
     m := v.model
     poses := make([]glb.Pose, len(m.nodes), context.temp_allocator)
     for n, i in m.nodes do poses[i] = n.pose
@@ -139,6 +142,7 @@ vehicle_places :: proc(v: ^Vehicle, rolled: f32, hung: [End]Maybe([3]f32), out: 
         turns := rolled / (math.TAU * v.driver)
         glb.clip_pose(c, (turns - math.floor(turns)) * c.duration, poses)
     }
+    if v.doors >= 0 do glb.clip_pose(m.clips[v.doors], clamp(doors, 0, 1) * m.clips[v.doors].duration, poses)
     for w in v.wheels {
         turns := rolled / (math.TAU * w.radius) // whole turns off first: an angle of thousands is a coarse one
         poses[w.node].rotation = linalg.quaternion_angle_axis_f32((turns - math.floor(turns)) * math.TAU, {1, 0, 0})

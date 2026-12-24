@@ -6,6 +6,9 @@ package rail
 
 import "core:math"
 
+// Seconds the doors take. They open once it stands and are shut when it leaves.
+DOORS :: f32(2.5)
+
 Stop :: struct {
     at:   f32, // metres along the track, where the train's front halts
     wait: f32, // seconds; below 0: it stays
@@ -39,6 +42,8 @@ run_update :: proc(r: ^Run, dt: f32) {
         wait := r.stops[r.next].wait
         r.waited += dt
         t.target, t.speed = 0, 0
+        t.doors = min(r.waited / DOORS, 1)
+        if wait >= 0 do t.doors = clamp(min(t.doors, (wait - r.waited) / DOORS), 0, 1)
         if wait < 0 || r.waited < wait do return
         r.waiting = false
         aim(r, r.next + 1)

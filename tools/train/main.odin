@@ -8,6 +8,7 @@ package main
 //
 //   UP DOWN   faster, slower, backwards     SPACE  uncouple the last wagons
 //   LEFT RIGHT  turn the view, wheel zoom   back onto them: coupled again
+//   D         doors open, shut (--doors: open from the start)
 
 import "core:fmt"
 import "core:os"
@@ -30,6 +31,7 @@ STEP :: f32(1.0 / 30)
 main :: proc() {
     folder, shot, film := "../models/train", "", ""
     at, seconds := f64(0), f64(10)
+    open := false
     height, behind, turn := f32(24), f32(14), f32(camera.DEFAULT_AZIMUTH)
     for i := 1; i < len(os.args); i += 1 {
         next := os.args[i + 1] if i + 1 < len(os.args) else ""
@@ -40,14 +42,15 @@ main :: proc() {
         case "--view": height, _ = strconv.parse_f32(next); i += 1
         case "--behind": behind, _ = strconv.parse_f32(next); i += 1
         case "--turn": turn, _ = strconv.parse_f32(next); i += 1
+        case "--doors": open = true
         case "--for":  seconds, _ = strconv.parse_f64(next); i += 1
         case:          folder = os.args[i]
         }
     }
 
-    NAMES :: [3]string{"locomotive", "freight_wagon_open", "freight_wagon_open_torn"}
-    MASSES := [3]f32{90, 12, 11}
-    vehicles: [3]rail.Vehicle
+    NAMES :: [4]string{"locomotive", "freight_wagon_open", "freight_wagon_open_torn", "freight_wagon_covered"}
+    MASSES := [4]f32{90, 12, 11, 24}
+    vehicles: [4]rail.Vehicle
     for name, i in NAMES {
         path, _ := filepath.join({folder, fmt.tprintf("%s.glb", name)}, context.temp_allocator)
         err: string
@@ -56,7 +59,7 @@ main :: proc() {
             os.exit(1)
         }
     }
-    engine, wagon, torn := &vehicles[0], &vehicles[1], &vehicles[2]
+    engine, wagon, torn, covered := &vehicles[0], &vehicles[1], &vehicles[2], &vehicles[3]
 
     hidden := shot != "" || film != ""
     g, ok := window.open("train", 1280, 720, {vsync = true, hidden = hidden})
@@ -76,8 +79,9 @@ main :: proc() {
     line := draw.solid_mesh(g, shapes.opaque[:])
     draw.shapes_destroy(&shapes)
 
-    train := rail.train_make(&track, 60, {{vehicle = engine}, {vehicle = wagon}, {vehicle = torn}, {vehicle = wagon, turned = true}, {vehicle = torn, turned = true}, {vehicle = wagon}})
+    train := rail.train_make(&track, 60, {{vehicle = engine}, {vehicle = covered}, {vehicle = wagon}, {vehicle = torn, turned = true}, {vehicle = covered, turned = true}, {vehicle = covered}})
     train.target = 7
+    if open do train.doors = 1
     cut: rail.Train
 
     look := camera.init({0, 1.5, 0}, height)
@@ -100,6 +104,8 @@ main :: proc() {
         if window.pressed(.UP) do train.target += 1
         if window.pressed(.DOWN) do train.target -= 1
         if window.pressed(.SPACE) && len(cut.cars) == 0 && len(train.cars) > 3 do cut, _ = rail.train_uncouple(&train, len(train.cars) - 3)
+        if window.pressed(.D) do open = !open
+        train.doors = clamp(train.doors + (dt if open else -dt) / rail.DOORS, 0, 1)
         if window.down(.LEFT) do look.azimuth -= 60 * dt
         if window.down(.RIGHT) do look.azimuth += 60 * dt
         simulate(&train, &cut, dt)

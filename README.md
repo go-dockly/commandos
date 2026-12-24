@@ -51,7 +51,7 @@ The layered grid sandtable builds from a capture and the game plays on (sandtabl
 
 ## Trains (`rail/`)
 
-Vehicles coupled into trains on a track, as `gamemap` without a window, a clock or randomness, so sandtable can preview with it. `track.odin` is a line on the map measured in metres, `vehicle.odin` reads a vehicle from its model, `train.odin` moves, couples and uncouples, `run.odin` makes a train's stops.
+Vehicles coupled into trains on a track, as `gamemap` without a window, a clock or randomness, so sandtable can preview with it. `track.odin` is a line on the map measured in metres, `vehicle.odin` reads a vehicle from its model, `train.odin` moves, couples and uncouples, `run.odin` makes a train's stops, and opens the doors of cars that have any while it stands there.
 
 One number drives a train: the metres its front has come along the track. Places, wheels, rods and chains follow from it, so nothing slips and a saved train is a few numbers.
 

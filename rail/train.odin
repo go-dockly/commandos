@@ -32,6 +32,7 @@ Train :: struct {
     front:  f32, // metres along the track of the first car's leading buffers
     speed:  f32,
     target: f32, // what the driver wants
+    doors:  f32, // of those cars that have any: 0 shut to 1 open
     cars:   [dynamic]Car,
 }
 
@@ -94,7 +95,7 @@ train_uncouple :: proc(t: ^Train, i: int) -> (rest: Train, ok: bool) {
     at := t.front
     for c in t.cars[:i + 1] do at -= c.vehicle.length
     rest = train_make(t.track, track_wrap(t.track, at), t.cars[i + 1:], t.cars.allocator)
-    rest.speed = t.speed
+    rest.speed, rest.doors = t.speed, t.doors
     resize(&t.cars, i + 1)
     return rest, true
 }
@@ -178,7 +179,7 @@ car_places :: proc(t: ^Train, i: int, out: []Mat4) {
         a, own := ahead.vehicle.coupling[other], c.vehicle.coupling[end]
         if a.has_hook && !(a.shackle >= 0 && own.has_hook) do hung[end] = through(world, car_place(t, i - 1), a.hook)
     }
-    vehicle_places(c.vehicle, c.rolled, hung, out[:len(c.vehicle.model.nodes)])
+    vehicle_places(c.vehicle, c.rolled, hung, out[:len(c.vehicle.model.nodes)], t.doors)
     for &m in out[:len(c.vehicle.model.nodes)] do m = world * m
 
     through :: proc(world, other: Mat4, p: [3]f32) -> [3]f32 {

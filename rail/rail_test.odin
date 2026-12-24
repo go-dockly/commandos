@@ -21,7 +21,7 @@ at :: proc(m: Mat4, p: [3]f32 = 0) -> [3]f32 {return (m * [4]f32{p.x, p.y, p.z, 
 // 8 m over buffers, axles 4 m apart, wheels of 0.5 m, a chain of 0.36 + 0.40 m
 // at each end; driven: the axles are drivers, and a rod goes round with them.
 @(private = "file")
-vehicle :: proc(mass := f32(10), driven := false) -> Vehicle {
+vehicle :: proc(mass := f32(10), driven := false, doors := false) -> Vehicle {
     nodes := make([dynamic]glb.Node)
     add :: proc(nodes: ^[dynamic]glb.Node, name: string, p: [3]f32, parent := -1) -> int {
         append(nodes, glb.Node{strings.clone(name), parent, {p, 1, 1}})
@@ -52,6 +52,15 @@ vehicle :: proc(mass := f32(10), driven := false) -> Vehicle {
         tracks[0] = track
         m.clips = make([]glb.Clip, 1)
         m.clips[0] = {strings.clone("drive"), 1, tracks}
+    }
+    if doors { // one, sliding 1.2 m to the front
+        door := glb.Track{node = add(&nodes, "door_1", {1, 1.5, 0}), channel = .Translation, times = make([]f32, 2), values = make([][4]f32, 2)}
+        door.times[1] = 2
+        door.values[0], door.values[1] = {1, 1.5, 0, 0}, {1, 1.5, 1.2, 0}
+        tracks := make([]glb.Track, 1)
+        tracks[0] = door
+        m.clips = make([]glb.Clip, 1)
+        m.clips[0] = {strings.clone("doors"), 2, tracks}
     }
     m.nodes = nodes[:]
     v, err := vehicle_make(m, mass)
@@ -377,4 +386,41 @@ a_footprint_hides_what_is_behind_it :: proc(t: ^testing.T) {
     testing.expect(t, !footprint_cuts(f, at(c + across * 5 + f.along * 5, 1.7), at(c - across * 5 + f.along * 5, 1)), "past its end")
     testing.expect(t, !footprint_cuts(f, at(c + across * 5, 6), at(c - across * 9, 1)), "over it, from a tower")
     testing.expect(t, footprint_cuts(f, at(c + across * 5, 6), at(c - across * 2.5, 1)), "but not right behind it")
+}
+
+// Doors slide open while it stands, stay so, and are shut when it goes; also
+// where it hardly has the time, and with every length of frame.
+@(test)
+doors_open_at_a_stop :: proc(t: ^testing.T) {
+    line := track_make({{0, 0, 0}, {300, 0, 0}})
+    defer track_destroy(&line)
+    engine, wagon := vehicle(driven = true), vehicle(doors = true)
+    defer vehicle_destroy(&engine)
+    defer vehicle_destroy(&wagon)
+    testing.expect(t, engine.doors == -1 && wagon.doors == 0)
+    door := glb.find(wagon.model, "door_1")
+    out: [32]Mat4
+    for dt in ([]f32{1.0 / 60, 0.1, 0.7}) {
+        r := run_make(train_make(&line, 20, {{vehicle = &engine}, {vehicle = &wagon}}), 6, {{at = 60, wait = 12}, {at = 120, wait = 2}, {at = 200, wait = -1}})
+        defer run_destroy(&r)
+        most: [3]f32
+        for _ in 0 ..< int(120 / dt) {
+            run_update(&r, dt)
+            if r.train.speed > 0 do testing.expect(t, r.train.doors == 0, "it runs with its doors open")
+            if r.waiting do most[r.next] = max(most[r.next], r.train.doors)
+        }
+        testing.expectf(t, most[0] == 1 && most[1] > 0.1 && most[1] < 0.5 && most[2] == 1, "%v", most)
+        testing.expect(t, r.waiting && r.train.doors == 1, "it stays, and they stay open")
+        // 1.2 m along the wagon, which stands turned nowhere
+        car_places(&r.train, 1, out[:])
+        open := at(out[door])
+        r.train.doors = 0
+        car_places(&r.train, 1, out[:])
+        testing.expect(t, near(open - at(out[door]), {1.2, 0, 0}, 1e-3))
+        car_places(&r.train, 0, out[:]) // one without any
+        r.train.doors = 1
+        rest, _ := train_uncouple(&r.train, 0)
+        defer train_destroy(&rest)
+        testing.expect(t, rest.doors == 1, "uncoupled, and they slammed")
+    }
 }

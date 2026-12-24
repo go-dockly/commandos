@@ -1,4 +1,7 @@
-package render
+package raildraw
+
+// Tracks and trains through owgpu, in metres: map x, height, map y. Apart from
+// render/, so that sandtable draws them as the game does.
 
 import "core:math"
 import "core:math/linalg"
@@ -104,15 +107,15 @@ GAUGE :: f32(1.435)
 // Rails, sleepers and ballast along a track, its heights the top of the rails.
 // Once, into a mesh: it does not move.
 track_shapes :: proc(s: ^draw.Shapes, t: ^rail.Track) {
-    STEEL, WOOD, STONE :: Colour{128, 122, 116, 255}, Colour{84, 68, 54, 255}, Colour{128, 122, 112, 255}
+    STEEL, WOOD, STONE :: [4]u8{128, 122, 116, 255}, [4]u8{84, 68, 54, 255}, [4]u8{128, 122, 112, 255}
     frame :: proc(t: ^rail.Track, at: f32) -> (p, side: [3]f32) {
         a, b := rail.track_at(t, at - 0.2), rail.track_at(t, at + 0.2)
         q := rail.track_at(t, at)
         d := linalg.normalize0([2]f32{b.x - a.x, b.y - a.y})
-        return point_to_world({q.x, q.y}, q.z), {-d.y, 0, d.x}
+        return q.xzy, {-d.y, 0, d.x}
     }
     // a bar along the track: from `from` to `to` off its middle, between two heights
-    bar :: proc(s: ^draw.Shapes, p, side, q, side2: [3]f32, from, to, low, high: f32, colour: Colour) {
+    bar :: proc(s: ^draw.Shapes, p, side, q, side2: [3]f32, from, to, low, high: f32, colour: [4]u8) {
         up := [3]f32{0, 1, 0}
         a, b := p + side * from, p + side * to
         c, d := q + side2 * to, q + side2 * from

@@ -22,6 +22,7 @@ import "../../../owgpu/window"
 
 import "../../camera"
 import "../../rail"
+import "../../raildraw"
 import "../../render"
 
 STEP :: f32(1.0 / 30)
@@ -64,13 +65,13 @@ main :: proc() {
     solid, solid_ok := draw.solid_init(g)
     if !solid_ok do os.exit(1)
     depth: draw.Depth
-    machines := make(map[^rail.Vehicle]render.Machine)
-    for &v in vehicles do machines[&v] = render.machine_make(g, &solid, v.model)
+    machines := make(map[^rail.Vehicle]raildraw.Machine)
+    for &v in vehicles do machines[&v] = raildraw.machine_make(g, &solid, v.model)
 
     // two straights and two bends, 90 m across: about the tightest a real line has in a yard
     track := rail.track_make({{0, 0, 0}, {40, 0, 0}, {80, 0, 0}, {120, 0, 0}, {151.8, 13.2, 0}, {165, 45, 0}, {151.8, 76.8, 0}, {120, 90, 0}, {80, 90, 0}, {40, 90, 0}, {0, 90, 0}, {-31.8, 76.8, 0}, {-45, 45, 0}, {-31.8, 13.2, 0}}, closed = true)
     shapes: draw.Shapes
-    render.track_shapes(&shapes, &track)
+    raildraw.track_shapes(&shapes, &track)
     draw.shape_quad(&shapes, {-300, -0.55, -300}, {-300, -0.55, 400}, {450, -0.55, 400}, {450, -0.55, -300}, {116, 132, 92, 255})
     line := draw.solid_mesh(g, shapes.opaque[:])
     draw.shapes_destroy(&shapes)
@@ -122,9 +123,9 @@ main :: proc() {
                 depthStencilAttachment = &wgpu.RenderPassDepthStencilAttachment{view = depth.view, depthLoadOp = .Clear, depthStoreOp = .Discard, depthClearValue = 1},
             })
             draw.solid_add(&solid, line, vp, 1, .Two_Sided, render.SUN)
-            render.train_add(&solid, &train, machines, vp, render.SUN)
-            render.train_add(&solid, &cut, machines, vp, render.SUN)
-            render.steam_add(&solid, &train)
+            raildraw.train_add(&solid, &train, machines, vp, render.SUN)
+            raildraw.train_add(&solid, &cut, machines, vp, render.SUN)
+            raildraw.steam_add(&solid, &train)
             draw.solid_draw(g, &solid, pass, vp)
             wgpu.RenderPassEncoderEnd(pass)
             wgpu.RenderPassEncoderRelease(pass)

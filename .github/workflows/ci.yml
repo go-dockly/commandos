@@ -40,10 +40,10 @@ jobs:
       - name: Vet
         working-directory: commandos
         run: |
-          odin check . -vet -vet-packages:main,camera,render
+          odin check . -vet -vet-packages:main,camera,render,raildraw
           odin check gamemap -no-entry-point -vet -strict-style
           odin check rail -no-entry-point -vet -strict-style
-          odin check tools/train -vet -vet-packages:main,render,rail
+          odin check tools/train -vet -vet-packages:main,render,raildraw,rail
       - name: Tests
         working-directory: commandos
         run: for p in gamemap rail actors nav game; do odin test $p; done

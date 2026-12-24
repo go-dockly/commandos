@@ -17,6 +17,8 @@ package rail
 //     link_front, _rear    the second, its node where the two join
 //       link_end_front ..  empty: what goes over the hook
 //   chimney_1, chimney_2 ..  empty: where steam comes out
+//   door_1, door_2 ..      slide, by the clip "doors"; those of a side meet in the
+//                          middle of its opening, where one climbs in
 //   anything else          stays, or is moved by a clip
 //
 // The clip "drive", if there is one, is one turn of driver_1 however long it
@@ -61,6 +63,7 @@ Vehicle :: struct {
     doors:    int, // the same
     coupling: [End]Coupling,
     chimneys: [][3]f32,
+    doorways: [][3]f32, // the middle of each side's opening; none without the clip "doors"
     mass:     f32, // for what happens when two trains meet; tonnes, or anything else
 }
 
@@ -120,12 +123,24 @@ vehicle_make :: proc(m: glb.Model, mass := f32(10)) -> (v: Vehicle, err: string)
         append(&chimneys, at[i][3].xyz)
     }
     v.chimneys = chimneys[:]
+    doorways := make([dynamic][3]f32)
+    if v.doors >= 0 do for side in ([]f32{1, -1}) {
+        sum, count := [3]f32{}, f32(0)
+        for n := 1; ; n += 1 {
+            i := glb.find(m, fmt.tprintf("door_%d", n))
+            if i < 0 do break
+            if p := at[i][3].xyz; p.x * side > 0 do sum, count = sum + p, count + 1
+        }
+        if count > 0 do append(&doorways, sum / count)
+    }
+    v.doorways = doorways[:]
     return v, ""
 }
 
 vehicle_destroy :: proc(v: ^Vehicle) {
     delete(v.wheels)
     delete(v.chimneys)
+    delete(v.doorways)
     glb.destroy(&v.model)
     v^ = {}
 }

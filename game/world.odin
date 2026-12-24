@@ -14,6 +14,7 @@ World :: struct {
     objective_complete: bool,
     outcome: mission.Outcome,
     run_over: bool, // failed under a train
+    ride: Ride, // the player in a wagon
 }
 
 mission_has_objective :: proc(level: ^mission.Mission) -> bool {
@@ -46,6 +47,7 @@ world_reset :: proc(world: ^World) {
     world.objective_complete = !mission_has_objective(&world.level)
     world.outcome = .PLAYING
     world.run_over = false
+    world.ride = {}
 }
 
 world_destroy :: proc(world: ^World) {
@@ -57,8 +59,10 @@ world_destroy :: proc(world: ^World) {
 
 // True when any guard overlaps the player. Being touched ends the mission
 // whatever the guard's awareness state: an unaware patrol that walks into the
-// player counts as much as an alerted pursuer.
+// player counts as much as an alerted pursuer. In a wagon nobody touches him:
+// he is found there or not.
 world_player_caught :: proc(world: ^World) -> bool {
+    if world.ride.state == .Aboard do return ride_found(world)
     for guard in world.guards {
         if guard.dead do continue
         dx := guard.position.x - world.player.position.x

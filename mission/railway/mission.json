@@ -27,6 +27,6 @@
   "trains": [
     { "id": "supply", "track": "main", "x": 0, "y": 28.5, "speed": 9,
       "cars": [ { "vehicle": "engine" }, { "vehicle": "covered" }, { "vehicle": "wagon" }, { "vehicle": "torn", "turned": true }, { "vehicle": "covered", "turned": true } ],
-      "stops": [ { "x": 98, "y": 28.5, "wait": 25 } ] }
+      "stops": [ { "x": 46, "y": 28.5, "wait": 20 }, { "x": 98, "y": 28.5, "wait": 25 }, { "x": 135, "y": 28.5, "wait": 12 } ] }
   ]
 }

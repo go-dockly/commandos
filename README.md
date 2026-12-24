@@ -76,6 +76,15 @@ A train is in everybody's way (`mission/traffic.odin`):
 - Its din drowns what is not louder at a guard's ear (`traffic_din`): run past behind him while it goes by. A slow train is quieter, a parked one silent.
 - A dead guard is hidden while the train is over him. Whoever sees him then shouts, goes there alert, looks around and returns to his round; those in earshot come to the shout, unless the din drowns that too.
 
+The player can ride in a car that has doors (`game/ride.odin`):
+
+- `E` at an open doorway climbs in, while the train stands. It takes 0.6 s, in which he can be seen, heard and touched as anywhere. When he is at the documents too, `E` takes those first.
+- Inside, nobody sees, hears or touches him, and he goes where the wagon goes. The doors open at the next stop: `E` gets him out, on the side the held direction points to, else on the side he came in. If there is no room there he takes the other side, if neither has any he stays.
+- An alerted guard who gets to a doorway while the doors are open finds him: `FAILED`. One who saw him climb in comes looking. A calm one walks past, and once the doors are shut he is safe.
+- A wagon that carries him through the extraction zone counts as reaching it.
+
+In the Yard the train halts three times: by the spawn, at the station, by the way out.
+
 Not there yet: points.
 
 ## Test coverage already present
@@ -93,6 +102,7 @@ Not there yet: points.
 | rail_test.odin | Rolling without sliding, both ways round; rods with the drivers at every quarter; buffers together and the chain on the hook, on a curve; uncoupling, rolling out, coupling again; the buffer stops; the gap across a ring's closing; footprints, and what they hide; halting on the spot at any frame length, once a lap; rails that rise without dipping |
 | trains_test.odin | Trains out of a mission file: on the ground, halting, going on, starting again with the mission; every way a train can be wrong, refused for its own reason |
 | traffic_test.odin | Trains among people: stopped by one, leaving one that stopped right beside, run over or just beside it, hidden behind it; a guard waiting, lured, stopping at its side, walking round, planning anew; footsteps drowned; a body under it; the restart; bridges |
+| ride_test.odin | The player in a wagon: from stop to stop, out on either side or where there is room; only through an open door, and on its last moment; seen climbing in and dragged out, passed by a calm guard, safe behind shut doors; what is heard; the documents first, the way out aboard |
 | bodies_test.odin | A dead guard found, shouted about, once; hidden by walls and low crates; the player first, a noise after; out of reach; guards returning to their posts |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 

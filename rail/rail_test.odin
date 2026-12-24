@@ -21,7 +21,7 @@ at :: proc(m: Mat4, p: [3]f32 = 0) -> [3]f32 {return (m * [4]f32{p.x, p.y, p.z, 
 // 8 m over buffers, axles 4 m apart, wheels of 0.5 m, a chain of 0.36 + 0.40 m
 // at each end; driven: the axles are drivers, and a rod goes round with them.
 @(private = "file")
-vehicle :: proc(mass := f32(10), driven := false, doors := false) -> Vehicle {
+vehicle :: proc(mass := f32(10), driven := false, doors := false, clip := "doors") -> Vehicle {
     nodes := make([dynamic]glb.Node)
     add :: proc(nodes: ^[dynamic]glb.Node, name: string, p: [3]f32, parent := -1) -> int {
         append(nodes, glb.Node{strings.clone(name), parent, {p, 1, 1}})
@@ -60,7 +60,7 @@ vehicle :: proc(mass := f32(10), driven := false, doors := false) -> Vehicle {
         tracks := make([]glb.Track, 1)
         tracks[0] = door
         m.clips = make([]glb.Clip, 1)
-        m.clips[0] = {strings.clone("doors"), 2, tracks}
+        m.clips[0] = {strings.clone(clip), 2, tracks}
     }
     m.nodes = nodes[:]
     v, err := vehicle_make(m, mass)
@@ -398,6 +398,10 @@ doors_open_at_a_stop :: proc(t: ^testing.T) {
     defer vehicle_destroy(&engine)
     defer vehicle_destroy(&wagon)
     testing.expect(t, engine.doors == -1 && wagon.doors == 0)
+    testing.expect(t, len(engine.doorways) == 0 && len(wagon.doorways) == 1 && near(wagon.doorways[0], {1, 1.5, 0}))
+    painted := vehicle(doors = true, clip = "something") // they do not open
+    defer vehicle_destroy(&painted)
+    testing.expect(t, painted.doors == -1 && len(painted.doorways) == 0)
     door := glb.find(wagon.model, "door_1")
     out: [32]Mat4
     for dt in ([]f32{1.0 / 60, 0.1, 0.7}) {

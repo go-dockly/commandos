@@ -138,7 +138,8 @@ world :: proc(s: ^draw.Shapes, world: game.World, debug_path: nav.Path) {
     render_debug_path(s, debug_path)
     render_objective(s, world)
     render_extraction(s, world)
-    render_player(s, world.player)
+    if world.ride.state == .Aboard do render_stowaway(s, world)
+    else do render_player(s, world.player)
     render_guards(s, world.guards)
 }
 
@@ -186,6 +187,12 @@ render_extraction :: proc(s: ^draw.Shapes, world: game.World) {
 
 PLAYER_FACING_INDICATOR_LENGTH :: 2.5
 GUARD_FACING_INDICATOR_LENGTH  :: 1.8
+
+// Inside a wagon he cannot be seen: a small mark over its roof says where.
+render_stowaway :: proc(s: ^draw.Shapes, world: game.World) {
+    top := rail.car_footprint(&world.trains[world.ride.train].train, world.ride.car).top
+    draw.shape_sphere(s, point_to_world(world.player.position, top + 1), 0.4, BLUE)
+}
 
 render_player :: proc(s: ^draw.Shapes, player: actors.Player) {
     lift: f32 = 0.6 if player.crouched else 1

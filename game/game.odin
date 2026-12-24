@@ -37,7 +37,7 @@ update :: proc(world: ^World, input: Input, dt: f32) {
         for &t in world.trains do rail.run_update(&t, dt)
         if mission.traffic_update(&world.level, world.trains) do actors.guards_replan(world.guards)
         actors.guards_run_over(world.guards, &world.level)
-        if mission.traffic_hits(&world.level, world.player.position, world.player.h) {
+        if world.ride.state == .None && mission.traffic_hits(&world.level, world.player.position, world.player.h) {
             world.run_over = true
             world.outcome = .FAILED
             return
@@ -45,9 +45,13 @@ update :: proc(world: ^World, input: Input, dt: f32) {
     }
 
     // 1. Update player movement and deliver emitted footsteps. Interact
-    //    next to a ladder (on a map) takes it instead of the objective.
-    took_link := input.interact && actors.player_try_link(player, lvl)
-    if actors.player_update(player, input, lvl, dt) {
+    //    next to a ladder (on a map) takes it instead of the objective; at a
+    //    wagon's open door it climbs in, but the objective comes first.
+    in_wagon := world.ride.state != .None
+    took_link := !in_wagon && input.interact && actors.player_try_link(player, lvl)
+    if !in_wagon && !took_link && input.interact && !objective_at_hand(world) do in_wagon = ride_board(world)
+    stepped := ride_update(world, input, dt) if in_wagon else actors.player_update(player, input, lvl, dt)
+    if stepped {
         make_noise(world, {
             position = player.position,
             radius = player.footstep_noise_radius,
@@ -64,7 +68,7 @@ update :: proc(world: ^World, input: Input, dt: f32) {
         guard := &guards[i]
         if guard.dead do continue
 
-        sees_player := actors.guard_can_see(
+        sees_player := world.ride.state != .Aboard && actors.guard_can_see(
             guard.position,
             guard.facing,
             player.position,
@@ -95,7 +99,7 @@ update :: proc(world: ^World, input: Input, dt: f32) {
 
     // 4. Objective and extraction progression.
     progress := input
-    if took_link do progress.interact = false
+    if took_link || in_wagon do progress.interact = false
     mission_progress_update(world, progress)
 }
 
@@ -121,16 +125,7 @@ mission_progress_update :: proc(world: ^World, input: Input) {
         return
     }
 
-    if input.interact &&
-       !world.objective_complete &&
-       world_player_within(
-           world,
-           lvl.objective.x,
-           lvl.objective.y,
-           OBJECTIVE_INTERACT_RADIUS,
-       ) {
-        world.objective_complete = true
-    }
+    if input.interact && objective_at_hand(world) do world.objective_complete = true
 
     if world.objective_complete &&
        lvl.extraction.radius > 0 &&
@@ -142,4 +137,9 @@ mission_progress_update :: proc(world: ^World, input: Input) {
        ) {
         world.outcome = .SUCCESS
     }
+}
+
+objective_at_hand :: proc(world: ^World) -> bool {
+    o := world.level.objective
+    return !world.objective_complete && world_player_within(world, o.x, o.y, OBJECTIVE_INTERACT_RADIUS)
 }

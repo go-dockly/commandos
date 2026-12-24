@@ -12,8 +12,7 @@ import "../mission"
 import "../nav"
 import "../rail"
 
-@(private = "file")
-yard :: proc(t: ^testing.T, spawn: geom.Point, guards: []mission.Guard_Def, front, speed: f32, cars := 3, stops: []mission.Stop_Def = nil, h := f32(0.27)) -> World {
+yard :: proc(t: ^testing.T, spawn: geom.Point, guards: []mission.Guard_Def, front, speed: f32, cars := 3, stops: []mission.Stop_Def = nil, h := f32(0.27), buildings: [][4]f32 = nil) -> World {
     vehicles := make([]mission.Vehicle_Def, 1, context.temp_allocator)
     vehicles[0] = {id = "v", model = VEHICLE}
     points := make([]mission.Track_Point, 2, context.temp_allocator)
@@ -24,7 +23,7 @@ yard :: proc(t: ^testing.T, spawn: geom.Point, guards: []mission.Guard_Def, fron
     for &c in list do c.vehicle = "v"
     trains := make([]mission.Train_Def, 1, context.temp_allocator)
     trains[0] = {id = "a", track = "main", x = front, y = 50, speed = speed, cars = list, stops = stops}
-    lvl := on_flat(mission.Mission{player_spawn = spawn, guards = guards, vehicles = vehicles, tracks = tracks, trains = trains})
+    lvl := on_flat(mission.Mission{player_spawn = spawn, guards = guards, vehicles = vehicles, tracks = tracks, trains = trains}, ..buildings)
     problem := mission.railway_load(&lvl, ".")
     testing.expect(t, problem == "", problem)
     w := world_init(lvl)

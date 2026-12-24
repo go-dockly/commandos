@@ -94,3 +94,18 @@ guard_patrol_update :: proc(
         }
     }
 }
+
+// A guard with one point has a post: he stands there, and goes back to it
+// from wherever a noise or an alert took him.
+guard_post_update :: proc(guard: ^Guard, lvl: ^mission.Mission, dt: f32) {
+    post := guard.patrol.points[0]
+    dx, dy := post.x - guard.position.x, post.y - guard.position.y
+    away := dx*dx + dy*dy > lvl.game_map.cell * lvl.game_map.cell
+    if !away && !guard.patrol.route.ready do return
+
+    guard_patrol_path_prepare(guard, lvl)
+    if !guard.patrol.route.found do return
+    if _, arrived := follow_path(guard, &guard.patrol.route, lvl, dt); arrived {
+        path_follower_clear(&guard.patrol.route)
+    }
+}

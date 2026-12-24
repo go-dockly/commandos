@@ -31,6 +31,8 @@ for p in gamemap rail actors nav game; do odin test $p; done         # the simul
 - Sound events with distance-based intensity and hearing thresholds.
 - Guard awareness states: UNAWARE, SUSPICIOUS, ALERTED and RECOVERING.
 - Last-known-position tracking with sight taking priority over sound.
+- A guard who sees a dead one is alert and shouts (`guard_finds_body`), once for each body; the player comes first.
+- A guard with a single patrol point has a post, and returns to it after a noise or an alert.
 - Guard investigation, search pauses/scanning and return-to-patrol behaviour.
 - Grid-based A* navigation with obstacle avoidance and diagonal corner-cut prevention.
 - Regression coverage for pursuit steering, pursuit around obstacles, patrol/recovery navigation and the recent moving-target jitter issue.
@@ -71,7 +73,10 @@ A train is in everybody's way (`mission/traffic.odin`):
 - A guard on his round lets a coming train pass. After a noise or the player he does not look, so he can be lured in front of one.
 - Guards walk round a parked train, and plan anew when one stops or leaves.
 
-Not there yet: points; a passing train drowns no noise, and nobody minds a dead guard.
+- Its din drowns what is not louder at a guard's ear (`traffic_din`): run past behind him while it goes by. A slow train is quieter, a parked one silent.
+- A dead guard is hidden while the train is over him. Whoever sees him then shouts, goes there alert, looks around and returns to his round; those in earshot come to the shout, unless the din drowns that too.
+
+Not there yet: points.
 
 ## Test coverage already present
 
@@ -87,7 +92,8 @@ Not there yet: points; a passing train drowns no noise, and nobody minds a dead 
 | mission_failure_test.odin | A guard touching the player fails the mission, the exact touch distance, failure winning over extraction in the same frame, frozen world, restart after failure, and a full see-alert-chase-catch pipeline |
 | rail_test.odin | Rolling without sliding, both ways round; rods with the drivers at every quarter; buffers together and the chain on the hook, on a curve; uncoupling, rolling out, coupling again; the buffer stops; the gap across a ring's closing; footprints, and what they hide; halting on the spot at any frame length, once a lap; rails that rise without dipping |
 | trains_test.odin | Trains out of a mission file: on the ground, halting, going on, starting again with the mission; every way a train can be wrong, refused for its own reason |
-| traffic_test.odin | Trains among people: stopped by one, leaving one that stopped right beside, run over or just beside it, hidden behind it; a guard waiting, lured, stopping at its side, walking round, planning anew; the restart; bridges |
+| traffic_test.odin | Trains among people: stopped by one, leaving one that stopped right beside, run over or just beside it, hidden behind it; a guard waiting, lured, stopping at its side, walking round, planning anew; footsteps drowned; a body under it; the restart; bridges |
+| bodies_test.odin | A dead guard found, shouted about, once; hidden by walls and low crates; the player first, a noise after; out of reach; guards returning to their posts |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 
 Do not add duplicate tests for these behaviours without first identifying a specific uncovered case. Prefer strengthening an existing regression test or adding an integration test that covers a real gap.

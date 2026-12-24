@@ -258,3 +258,41 @@ a_train_overhead_is_in_nobodys_way :: proc(t: ^testing.T) {
     blocked, _ = mission.traffic_blocks(&w.level, at, 0)
     testing.expect(t, blocked && mission.traffic_hits(&w.level, at, 0) && mission.train_coming(&w.level, at, 0))
 }
+
+// Running past behind a guard while the train goes by; and how far that carries.
+@(test)
+a_passing_train_drowns_footsteps :: proc(t: ^testing.T) {
+    heard :: proc(t: ^testing.T, speed: f32, y: f32) -> bool {
+        w := yard(t, {30, y}, {{id = "g", patrol = {{50.5, y}}}}, 70, speed)
+        defer world_destroy(&w)
+        run(&w, {move = {1, 0}, run = true}, 0.6) // he looks the other way
+        return w.guards[0].awareness.state != .UNAWARE
+    }
+    testing.expect(t, heard(t, 0, 54.5), "beside one that stands")
+    testing.expect(t, !heard(t, 9, 54.5), "beside one that passes")
+    testing.expect(t, heard(t, 1, 54.5), "beside one that creeps")
+    testing.expect(t, heard(t, 9, 85.5), "far from it")
+
+    w := yard(t, {5, 95}, {{id = "g", patrol = {{50.5, 54.5}}}}, 70, 9)
+    defer world_destroy(&w)
+    run(&w, {}, 0.1)
+    make_noise(&w, {position = {45, 54.5}, radius = 60, intensity = 3})
+    testing.expect(t, w.guards[0].awareness.state == .SUSPICIOUS, "a shot he would hear")
+}
+
+// Under the train nobody sees whom it killed. Once it is past they do, and
+// while it is there a shout is as lost as a footstep.
+@(test)
+a_body_shows_when_the_train_is_past :: proc(t: ^testing.T) {
+    w := yard(t, {5, 5}, {{id = "dead", patrol = {{50.5, 50.5}}}, {id = "g", patrol = {{40.5, 54.5}}}}, 40, 9)
+    defer world_destroy(&w)
+    for !w.guards[0].dead do update(&w, {}, 1.0 / 60)
+    for front_x(&w) < 73 {
+        update(&w, {}, 1.0 / 60)
+        testing.expect(t, !w.guards[0].found, "seen through the train")
+    }
+    run(&w, {}, 1.5)
+    testing.expect(t, w.guards[0].found && w.guards[1].awareness.state == .ALERTED)
+    update(&w, {restart = true}, 1.0 / 60)
+    testing.expect(t, !w.guards[0].dead && !w.guards[0].found && len(w.guards[1].bodies_seen) == 0)
+}

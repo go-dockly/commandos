@@ -206,7 +206,7 @@ render_guards :: proc(s: ^draw.Shapes, guards: []actors.Guard) {
         if guard.dead { // lies as he faced
             lie := [3]f32{guard.facing.x, 0, guard.facing.y} * 0.6
             at := point_to_world(guard.position, guard.h + 0.3)
-            draw.shape_capsule(s, at - lie, at + lie, 0.3, MAROON)
+            draw.shape_capsule(s, at - lie, at + lie, 0.3, {70, 30, 36, 255})
             continue
         }
         position := point_to_world(guard.position, guard.h + 1)

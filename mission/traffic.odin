@@ -23,6 +23,11 @@ TRAIN_HEIGHT :: f32(4) // for one that is not there yet
 // and how near its middle line he does not go meanwhile.
 LOOKOUT_TIME :: f32(5)
 LOOKOUT_REACH :: f32(2.8)
+// How loud a train is right beside it, as intensity (running steps are 1.5),
+// from what speed on, and how far off nothing is left of it, metres.
+DIN :: f32(1.6)
+DIN_SPEED :: f32(6)
+DIN_REACH :: f32(40)
 // Routes stay this clear of a parked train's nose: it may leave any moment.
 NOSE :: f32(3)
 
@@ -134,4 +139,14 @@ train_coming :: proc(lvl: ^Mission, p: geom.Point, h: f32) -> bool {
         if linalg.dot(d, d) < LOOKOUT_REACH * LOOKOUT_REACH do return true
     }
     return false
+}
+
+// How loud the trains are at a point: what is not louder there goes unheard.
+// A slow one is quieter, one that stands is silent.
+traffic_din :: proc(lvl: ^Mission, p: geom.Point) -> (din: f32) {
+    for c in lvl.traffic.cars {
+        off := max(rail.footprint_off(c, {p.x, p.y}), 0)
+        din = max(din, DIN * min(c.speed / DIN_SPEED, 1) * (1 - off / DIN_REACH))
+    }
+    return
 }

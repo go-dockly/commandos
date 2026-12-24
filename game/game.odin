@@ -48,15 +48,11 @@ update :: proc(world: ^World, input: Input, dt: f32) {
     //    next to a ladder (on a map) takes it instead of the objective.
     took_link := input.interact && actors.player_try_link(player, lvl)
     if actors.player_update(player, input, lvl, dt) {
-        noise := actors.Noise_Event{
+        make_noise(world, {
             position = player.position,
             radius = player.footstep_noise_radius,
             intensity = player.footstep_noise_intensity,
-        }
-
-        for i in 0..<len(guards) {
-            if !guards[i].dead do actors.guard_hear_noise(&guards[i], noise)
-        }
+        })
     }
 
     // 2. Perception and awareness belong to simulation,
@@ -88,6 +84,10 @@ update :: proc(world: ^World, input: Input, dt: f32) {
             dt,
             awareness_config,
         )
+
+        if shout, shouted := actors.guard_finds_body(guards, i, lvl, vision); shouted {
+            make_noise(world, shout, except = i)
+        }
     }
 
     // 3. Behaviour reacts to this frame's perception.
@@ -97,6 +97,14 @@ update :: proc(world: ^World, input: Input, dt: f32) {
     progress := input
     if took_link do progress.interact = false
     mission_progress_update(world, progress)
+}
+
+// Every guard hears a noise, but over a train close by only a loud one.
+make_noise :: proc(world: ^World, noise: actors.Noise_Event, except := -1) {
+    for &guard, i in world.guards {
+        if guard.dead || i == except do continue
+        actors.guard_hear_noise(&guard, noise, mission.traffic_din(&world.level, guard.position))
+    }
 }
 
 // Ends the mission in failure if a guard has touched the player. Otherwise

@@ -71,12 +71,18 @@ Guard :: struct {
     search:             Guard_Search,
     investigation:      Path_Follower,
     dead:               bool, // run over; he lies where it was
+    found:              bool, // and somebody knows
+    bodies_seen:        [dynamic]int, // the dead he knows of, as indices of the guards
 }
 
 GUARD_DEFAULT_SPEED :: 3.5
 GUARD_DEFAULT_PAUSE :: 1.0
 GUARD_RADIUS :: 0.8
 GUARD_DEFAULT_HEARING_THRESHOLD :: 0.2
+// Finding a body he shouts: heard some 35 m off.
+GUARD_SHOUT_RADIUS :: 40.0
+GUARD_SHOUT_INTENSITY :: 1.5
+
 GUARD_SEARCH_PAUSE :: 0.75
 GUARD_SEARCH_HALF_ANGLE :: 1.2217305
 GUARD_SEARCH_ANGULAR_SPEED :: 1.5707963
@@ -186,6 +192,42 @@ guards_run_over :: proc(guards: []Guard, lvl: ^mission.Mission) {
         path_follower_clear(&g.patrol.route)
         path_follower_clear(&g.investigation)
     }
+}
+
+// Whether guard i sees one of the dead he did not know of. He is alert then,
+// goes there and looks around, and back to his round; from where no way leads
+// there he only looks. The first to find a body shouts. Whoever sees the
+// player, or hunts him, has no eyes for it yet.
+guard_finds_body :: proc(guards: []Guard, i: int, lvl: ^mission.Mission, vision: Vision_Config) -> (shout: Noise_Event, shouted: bool) {
+    g := &guards[i]
+    if g.dead || g.player_visible || g.awareness.state == .ALERTED do return
+    if g.patrol.route.link_spent != 0 || g.investigation.link_spent != 0 do return // on a ladder
+    search: for &body, k in guards {
+        if !body.dead do continue
+        for known in g.bodies_seen do if known == k do continue search
+        guard_can_see(
+            g.position, g.facing, body.position, lvl, vision,
+            observer_h = g.h, target_h = body.h, target_stance = .Prone,
+        ) or_continue
+        append(&g.bodies_seen, k)
+
+        was := g.awareness
+        g.awareness = {state = .ALERTED, suspicion = 1, last_known_position = body.position, last_known_source = .SIGHT}
+        g.search = {}
+        path_follower_clear(&g.investigation)
+        guard_investigation_path_prepare(g, lvl, body.position)
+        if !g.investigation.found {
+            g.awareness = was
+            path_follower_clear(&g.investigation)
+            dx, dy := body.position.x - g.position.x, body.position.y - g.position.y
+            if d := math.sqrt(dx*dx + dy*dy); d > 0.0001 do g.facing = {dx / d, dy / d}
+        }
+
+        if body.found do return
+        body.found = true
+        return {position = g.position, radius = GUARD_SHOUT_RADIUS, intensity = GUARD_SHOUT_INTENSITY}, true
+    }
+    return
 }
 
 // Advance the guard along the follower for up to `dt` seconds.
@@ -345,7 +387,9 @@ guards_destroy :: proc(guards: []Guard) {
     for &guard in guards {
         path_follower_clear(&guard.patrol.route)
         path_follower_clear(&guard.investigation)
+        delete(guard.bodies_seen)
     }
+
     delete(guards)
 }
 
@@ -353,12 +397,13 @@ guards_destroy :: proc(guards: []Guard) {
 // Hearing
 // ---------------------------------------------------------------------------
 
-guard_hear_noise :: proc(guard: ^Guard, noise: Noise_Event) {
+// din: how loud it is around him otherwise; the noise must be louder.
+guard_hear_noise :: proc(guard: ^Guard, noise: Noise_Event, din: f32 = 0) {
     if guard.awareness.state == .ALERTED {
         return
     }
 
-    if !guard_can_hear(guard.position, noise, guard.hearing_threshold) {
+    if !guard_can_hear(guard.position, noise, guard.hearing_threshold) || noise_intensity_at(noise, guard.position) <= din {
         return
     }
 
@@ -417,10 +462,11 @@ guard_update :: proc(guards: []Guard, lvl: ^mission.Mission, dt: f32) {
         case .PURSUE, .INVESTIGATE, .SEARCH:
             guard_investigate_update(guard, lvl, dt)
         case .PATROL:
-            if len(guard.patrol.points) < 2 || guard.speed <= 0 {
-                continue
+            if len(guard.patrol.points) == 1 {
+                guard_post_update(guard, lvl, dt)
+            } else {
+                guard_patrol_update(guard, lvl, dt)
             }
-            guard_patrol_update(guard, lvl, dt)
         }
     }
 }

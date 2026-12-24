@@ -204,3 +204,32 @@ footprint_holds :: proc(f: Footprint, p: [2]f32, margin := f32(0)) -> bool {
     d := p - f.centre
     return abs(linalg.dot(d, f.along)) <= f.half.x + margin && abs(d.x * f.along.y - d.y * f.along.x) <= f.half.y + margin
 }
+
+// How far a point on the map is from a car's side; below 0 inside.
+footprint_off :: proc(f: Footprint, p: [2]f32) -> f32 {
+    d := p - f.centre
+    q := [2]f32{abs(linalg.dot(d, f.along)), abs(d.x * f.along.y - d.y * f.along.x)} - f.half
+    return linalg.length(linalg.max(q, 0)) + min(max(q.x, q.y), 0)
+}
+
+// Whether the straight line between two points of the map goes through a car,
+// from the ground up to its highest point.
+footprint_cuts :: proc(f: Footprint, a, b: [3]f32) -> bool {
+    local :: proc(f: Footprint, p: [3]f32) -> [3]f32 {
+        d := p.xy - f.centre
+        return {linalg.dot(d, f.along), d.x * f.along.y - d.y * f.along.x, p.z}
+    }
+    from, way := local(f, a), local(f, b) - local(f, a)
+    lo := [3]f32{-f.half.x, -f.half.y, f.floor - 1}
+    hi := [3]f32{f.half.x, f.half.y, f.top}
+    t0, t1 := f32(0), f32(1)
+    for k in 0 ..< 3 {
+        if abs(way[k]) < 1e-9 {
+            if from[k] <= lo[k] || from[k] >= hi[k] do return false
+            continue
+        }
+        u, v := (lo[k] - from[k]) / way[k], (hi[k] - from[k]) / way[k]
+        t0, t1 = max(t0, min(u, v)), min(t1, max(u, v))
+    }
+    return t0 < t1
+}

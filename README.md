@@ -37,7 +37,7 @@ for p in gamemap rail actors nav game; do odin test $p; done         # the simul
 - A headless simulation entry point: `game.update(world, input, dt)`. `Input` is a plain struct filled from the keyboard in `main.odin`, and `World` owns the mission, player, guards and mission progress, so the whole simulation runs without a window.
 - The documents objective: modelled in mission data, completed by pressing E within `OBJECTIVE_INTERACT_RADIUS` of it.
 - Extraction gated on the objective, a success outcome that freezes the world, and restart (R) via `world_reset`.
-- Failure: any guard touching the player (overlapping circles) ends the mission as `FAILED`, whatever the guard's awareness state. The world freezes until restart.
+- Failure: any guard touching the player (overlapping circles) ends the mission as `FAILED`, whatever the guard's awareness state; so does a moving train. The world freezes until restart.
 - Greybox feedback: objective marker, locked/unlocked extraction pad, objective status text and a mission-complete banner.
 - Rendering is separated from the simulation. `render/render.odin` (3D scene) and `render/hud.odin` (2D overlay) read a `World` by value and draw the map the rules use (floors at their heights, solid spans as boxes, links), so what you see is what blocks movement and sight, at its real height. `main.odin` is only the window, camera, input and frame loop. Only `main.odin` and the `render/` and `camera/` packages touch the window and the GPU, through owgpu's `window/` and `draw/`.
 
@@ -64,7 +64,14 @@ The models are in [models](https://github.com/go-dockly/models), checked out bes
 odin run tools/train                        # one to drive
 ```
 
-Not there yet: points; and nobody notices a train: it blocks neither sight nor movement and runs nobody over (`car_footprint` is what they will ask).
+A train is in everybody's way (`mission/traffic.odin`):
+
+- It blocks sight and movement, standing or moving. A tower guard sees over it; under a bridge nobody minds the one on it.
+- Moving, it kills whom it runs into, the player (`FAILED`) and guards alike. Standing right beside a passing one is safe.
+- A guard on his round lets a coming train pass. After a noise or the player he does not look, so he can be lured in front of one.
+- Guards walk round a parked train, and plan anew when one stops or leaves.
+
+Not there yet: points; a passing train drowns no noise, and nobody minds a dead guard.
 
 ## Test coverage already present
 
@@ -78,8 +85,9 @@ Not there yet: points; and nobody notices a train: it blocks neither sight nor m
 | game_test.odin | Pipeline through `game.update` with synthetic input: footsteps heard without line of sight, sneaking quieter than walking, sight building suspicion into an alert, player input stopped by geometry |
 | mission_flow_test.odin | Objective interaction range and edge-triggering, extraction gating, missions without an objective, success and frozen world, restart returning to a clean state |
 | mission_failure_test.odin | A guard touching the player fails the mission, the exact touch distance, failure winning over extraction in the same frame, frozen world, restart after failure, and a full see-alert-chase-catch pipeline |
-| rail_test.odin | Rolling without sliding, both ways round; rods with the drivers at every quarter; buffers together and the chain on the hook, on a curve; uncoupling, rolling out, coupling again; the buffer stops; the gap across a ring's closing; footprints; halting on the spot at any frame length, once a lap; rails that rise without dipping |
+| rail_test.odin | Rolling without sliding, both ways round; rods with the drivers at every quarter; buffers together and the chain on the hook, on a curve; uncoupling, rolling out, coupling again; the buffer stops; the gap across a ring's closing; footprints, and what they hide; halting on the spot at any frame length, once a lap; rails that rise without dipping |
 | trains_test.odin | Trains out of a mission file: on the ground, halting, going on, starting again with the mission; every way a train can be wrong, refused for its own reason |
+| traffic_test.odin | Trains among people: stopped by one, leaving one that stopped right beside, run over or just beside it, hidden behind it; a guard waiting, lured, stopping at its side, walking round, planning anew; the restart; bridges |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 
 Do not add duplicate tests for these behaviours without first identifying a specific uncovered case. Prefer strengthening an existing regression test or adding an integration test that covers a real gap.

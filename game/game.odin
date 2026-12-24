@@ -1,6 +1,7 @@
 package game
 
 import "../actors"
+import "../mission"
 import "../rail"
 
 // One frame of player intent. Defined in actors (player_update consumes it)
@@ -31,8 +32,17 @@ update :: proc(world: ^World, input: Input, dt: f32) {
     guards := world.guards
     lvl := &world.level
 
-    // 0. Trains run whatever anyone does.
-    for &t in world.trains do rail.run_update(&t, dt)
+    // 0. Trains run whatever anyone does, over whoever is in their way.
+    if len(world.trains) > 0 {
+        for &t in world.trains do rail.run_update(&t, dt)
+        if mission.traffic_update(&world.level, world.trains) do actors.guards_replan(world.guards)
+        actors.guards_run_over(world.guards, &world.level)
+        if mission.traffic_hits(&world.level, world.player.position, world.player.h) {
+            world.run_over = true
+            world.outcome = .FAILED
+            return
+        }
+    }
 
     // 1. Update player movement and deliver emitted footsteps. Interact
     //    next to a ladder (on a map) takes it instead of the objective.
@@ -45,7 +55,7 @@ update :: proc(world: ^World, input: Input, dt: f32) {
         }
 
         for i in 0..<len(guards) {
-            actors.guard_hear_noise(&guards[i], noise)
+            if !guards[i].dead do actors.guard_hear_noise(&guards[i], noise)
         }
     }
 
@@ -56,6 +66,7 @@ update :: proc(world: ^World, input: Input, dt: f32) {
 
     for i in 0..<len(guards) {
         guard := &guards[i]
+        if guard.dead do continue
 
         sees_player := actors.guard_can_see(
             guard.position,

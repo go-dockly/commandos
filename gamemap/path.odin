@@ -18,6 +18,7 @@ Agent :: struct {
     speed:     f32, // m/s on open ground; 0: DEFAULT_SPEED
     abilities: Abilities,
     guard:     bool, // kept out of No_Guards cells
+    closed:    []bool, // w * h ground cells shut for now, by something that moves; empty: none
 }
 
 Path :: struct {
@@ -128,6 +129,7 @@ cell_factor :: proc(m: ^Map, n: Node, agent: Agent) -> f32 {
     if !ok || l.height[i] == NO_FLOOR do return 0
     if l.surface[i] == .Deep do return 0
     if agent.guard && .No_Guards in l.flags[i] do return 0
+    if n.layer == 0 && len(agent.closed) > 0 && agent.closed[int(n.y) * m.w + int(n.x)] do return 0
     f := f32(1)
     if l.surface[i] == .Water do f = 2
     if .Crawl_Only in l.flags[i] do f = max(f, 2.5)
@@ -172,9 +174,12 @@ standable :: proc(m: ^Map, n: Node, agent: Agent) -> bool {
 }
 
 // The cheapest route from one node to another, walking and taking links.
-// The result is allocated with `allocator`; free it with path_destroy.
+// The result is allocated with `allocator`; free it with path_destroy. A start
+// in a closed cell can be left.
 find_path :: proc(m: ^Map, from, to: Node, agent: Agent, allocator := context.allocator) -> Path {
-    if !standable(m, from, agent) || !standable(m, to, agent) do return {}
+    at_start := agent
+    at_start.closed = nil
+    if !standable(m, from, at_start) || !standable(m, to, agent) do return {}
     speed := agent.speed if agent.speed > 0 else DEFAULT_SPEED
 
     g := graph_make(m)

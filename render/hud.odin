@@ -25,6 +25,6 @@ hud_draw :: proc(c: ^draw.Canvas, world: game.World) {
     case .SUCCESS:
         draw.canvas_text(c, "MISSION COMPLETE - press R to restart", 20, 134, 30, DARKGREEN)
     case .FAILED:
-        draw.canvas_text(c, "CAUGHT - press R to restart", 20, 134, 30, MAROON)
+        draw.canvas_text(c, "HIT BY A TRAIN - press R to restart" if world.run_over else "CAUGHT - press R to restart", 20, 134, 30, MAROON)
     }
 }

@@ -203,6 +203,12 @@ render_player :: proc(s: ^draw.Shapes, player: actors.Player) {
 
 render_guards :: proc(s: ^draw.Shapes, guards: []actors.Guard) {
     for guard in guards {
+        if guard.dead { // lies as he faced
+            lie := [3]f32{guard.facing.x, 0, guard.facing.y} * 0.6
+            at := point_to_world(guard.position, guard.h + 0.3)
+            draw.shape_capsule(s, at - lie, at + lie, 0.3, MAROON)
+            continue
+        }
         position := point_to_world(guard.position, guard.h + 1)
         facing_tip := point_to_world(
             {

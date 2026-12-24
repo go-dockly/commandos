@@ -13,6 +13,7 @@ World :: struct {
     trains: []rail.Run,
     objective_complete: bool,
     outcome: mission.Outcome,
+    run_over: bool, // failed under a train
 }
 
 mission_has_objective :: proc(level: ^mission.Mission) -> bool {
@@ -38,10 +39,13 @@ world_reset :: proc(world: ^World) {
     world.guards = actors.guards_init(&world.level)
     mission.trains_destroy(world.trains)
     world.trains = mission.trains_make(&world.level)
+    mission.traffic_destroy(&world.level.traffic) // where the last try's stood
+    if len(world.trains) > 0 do mission.traffic_update(&world.level, world.trains)
 
     // A mission without an objective never gates extraction.
     world.objective_complete = !mission_has_objective(&world.level)
     world.outcome = .PLAYING
+    world.run_over = false
 }
 
 world_destroy :: proc(world: ^World) {
@@ -56,6 +60,7 @@ world_destroy :: proc(world: ^World) {
 // player counts as much as an alerted pursuer.
 world_player_caught :: proc(world: ^World) -> bool {
     for guard in world.guards {
+        if guard.dead do continue
         dx := guard.position.x - world.player.position.x
         dy := guard.position.y - world.player.position.y
         reach := guard.radius + world.player.radius

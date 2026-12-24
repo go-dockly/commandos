@@ -18,9 +18,11 @@ MAP_BODY_RADIUS :: f32(0.4)
 // Where a body standing at `point` on the floor at height h would stand:
 // the floor under its centre within a step of h, if every cell its body
 // covers has a floor within a step of that. Guards also stay out of
-// No_Guards cells. The radius is the caller's; on the map every body is
+// No_Guards cells, and nobody walks into a train (traffic.odin; from: where
+// the body is now). The radius is the caller's; on the map every body is
 // MAP_BODY_RADIUS wide.
-step_collides :: proc(lvl: ^Mission, point: geom.Point, radius: f32, h: f32, guard := false) -> (blocked: bool, new_h: f32) {
+step_collides :: proc(lvl: ^Mission, point: geom.Point, radius: f32, h: f32, guard := false, from: Maybe(geom.Point) = nil) -> (blocked: bool, new_h: f32) {
+    if in_the_way, _ := traffic_blocks(lvl, point, h, from); in_the_way do return true, h
     m := &lvl.game_map
     agent := MAP_AGENT
     agent.guard = guard

@@ -70,6 +70,7 @@ Guard :: struct {
     patrol:             Guard_Patrol,
     search:             Guard_Search,
     investigation:      Path_Follower,
+    dead:               bool, // run over; he lies where it was
 }
 
 GUARD_DEFAULT_SPEED :: 3.5
@@ -142,7 +143,7 @@ guard_step_toward :: proc(
         y = guard.position.y + direction.y * step,
     }
 
-    blocked_, h := mission.step_collides(lvl, candidate, guard.radius, guard.h, guard = true)
+    blocked_, h := mission.step_collides(lvl, candidate, guard.radius, guard.h, guard = true, from = guard.position)
     if blocked_ {
         return 0, true
     }
@@ -151,6 +152,40 @@ guard_step_toward :: proc(
     guard.h = h
     guard.facing = direction
     return step / guard.speed, false
+}
+
+// Whether the next step has to wait for a train to pass. Nobody walks into a
+// moving one, but only a guard on his round looks out for one that is coming:
+// after a noise or the player he runs in front of it.
+guard_waits_for_train :: proc(guard: ^Guard, target: geom.Point, lvl: ^mission.Mission, dt: f32) -> bool {
+    if len(lvl.traffic.cars) == 0 do return false
+    dx, dy := target.x - guard.position.x, target.y - guard.position.y
+    distance := math.sqrt(dx*dx + dy*dy)
+    if distance <= 0.0001 do return false
+    step := min(guard.speed * dt, distance)
+    next := geom.Point{guard.position.x + dx / distance * step, guard.position.y + dy / distance * step}
+    if blocked, moving := mission.traffic_blocks(lvl, next, guard.h, guard.position); blocked && moving do return true
+    calm := guard.behaviour == .PATROL || guard.behaviour == .RECOVER
+    return calm && mission.train_coming(lvl, next, guard.h) && !mission.train_coming(lvl, guard.position, guard.h)
+}
+
+// Routes planned round a train that left, or through one that came, are
+// planned anew. On a ladder he finishes that first.
+guards_replan :: proc(guards: []Guard) {
+    for &g in guards {
+        if g.patrol.route.link_spent == 0 do path_follower_clear(&g.patrol.route)
+        if g.investigation.link_spent == 0 do path_follower_clear(&g.investigation)
+    }
+}
+
+// Those a train reached die.
+guards_run_over :: proc(guards: []Guard, lvl: ^mission.Mission) {
+    for &g in guards do if !g.dead && mission.traffic_hits(lvl, g.position, g.h) {
+        g.dead = true
+        g.player_visible = false
+        path_follower_clear(&g.patrol.route)
+        path_follower_clear(&g.investigation)
+    }
 }
 
 // Advance the guard along the follower for up to `dt` seconds.
@@ -201,6 +236,7 @@ follow_path :: proc(
             }
             continue
         }
+        if guard_waits_for_train(guard, target, lvl, remaining) do return 0, false
         consumed, blocked := guard_step_toward(guard, target, lvl, remaining)
         if blocked {
             path_follower_clear(follower)
@@ -372,6 +408,7 @@ guard_update :: proc(guards: []Guard, lvl: ^mission.Mission, dt: f32) {
 
     for i in 0..<len(guards) {
         guard := &guards[i]
+        if guard.dead do continue
         guard_sync_behaviour(guard)
 
         switch guard.behaviour {

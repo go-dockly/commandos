@@ -40,7 +40,8 @@ find_path :: proc(
     to, tok := gamemap.node_at(m, {goal.x, goal.y, goal_h})
     if !fok || !tok do return {}
     clear_cells := math.ceil(max(mission.MAP_BODY_RADIUS - m.cell / 2, 0) / m.cell)
-    agent := gamemap.Agent{radius = clear_cells * m.cell, guard = guard}
+    agent := gamemap.Agent{radius = clear_cells * m.cell, guard = guard, closed = level.traffic.closed}
+    to = beside_trains(m, to, {goal.x, goal.y}, agent)
     p := gamemap.find_path(m, from, to, agent, context.temp_allocator)
     if !p.found do return {}
     n := len(p.nodes)
@@ -58,4 +59,22 @@ find_path :: proc(
     }
     result.points[0] = start
     return result
+}
+
+// The goal, or if a parked train closes it (someone was last seen right beside
+// one) the nearest open cell to it.
+@(private)
+beside_trains :: proc(m: ^gamemap.Map, to: gamemap.Node, goal: [2]f32, agent: gamemap.Agent) -> gamemap.Node {
+    if len(agent.closed) == 0 || gamemap.standable(m, to, agent) do return to
+    h, _ := gamemap.height(m, to)
+    best, best_d := to, max(f32)
+    REACH :: 4
+    for y in int(to.y) - REACH ..= int(to.y) + REACH do for x in int(to.x) - REACH ..= int(to.x) + REACH {
+        li := gamemap.floor_near(m, x, y, h)
+        if li < 0 do continue
+        n := gamemap.Node{u16(li), i32(x), i32(y)}
+        d := gamemap.cell_centre(m, x, y) - goal
+        if d2 := d.x * d.x + d.y * d.y; d2 < best_d && gamemap.standable(m, n, agent) do best, best_d = n, d2
+    }
+    return best
 }

@@ -144,7 +144,7 @@ player_update :: proc(
     next := p.position
     next.x += p.velocity.x * dt
 
-    if blocked, h := mission.step_collides(level, next, p.radius, p.h); !blocked {
+    if blocked, h := mission.step_collides(level, next, p.radius, p.h, from = p.position); !blocked {
         p.position.x = next.x
         p.h = h
     } else {
@@ -154,7 +154,7 @@ player_update :: proc(
     next = p.position
     next.y += p.velocity.y * dt
 
-    if blocked, h := mission.step_collides(level, next, p.radius, p.h); !blocked {
+    if blocked, h := mission.step_collides(level, next, p.radius, p.h, from = p.position); !blocked {
         p.position.y = next.y
         p.h = h
     } else {

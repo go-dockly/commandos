@@ -11,7 +11,7 @@ import "../geom"
 Outcome :: enum u8 {
     PLAYING,
     SUCCESS,
-    // A guard touched the player.
+    // A guard touched the player, or a train ran him over.
     FAILED,
 }
 
@@ -61,6 +61,7 @@ Mission :: struct {
     tracks: []Track_Def,
     trains: []Train_Def,
     railway: Railway `json:"-"`,
+    traffic: Traffic `json:"-"`,
     // Filled by load from map_file, or by hand in tests.
     game_map: gamemap.Map `json:"-"`,
 }
@@ -111,5 +112,6 @@ load :: proc(path: string) -> (Mission, bool) {
 // tests, and the two ownership paths are not distinguished yet.
 destroy :: proc(lvl: ^Mission) {
     railway_destroy(&lvl.railway)
+    traffic_destroy(&lvl.traffic)
     gamemap.destroy(&lvl.game_map)
 }

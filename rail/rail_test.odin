@@ -358,3 +358,23 @@ long_laps_do_not_wear_a_stop_away :: proc(t: ^testing.T) {
         for a in at do testing.expectf(t, near(a, 138, 0.03), "%v s a frame, %v m/s: %v", dt, speed, at)
     }
 }
+
+@(test)
+a_footprint_hides_what_is_behind_it :: proc(t: ^testing.T) {
+    slope := track_make({{0, 0, 0}, {100, 100, 0}})
+    defer track_destroy(&slope)
+    v := vehicle() // 8 x 2.8 m, 2.5 m high
+    defer vehicle_destroy(&v)
+    train := train_make(&slope, 50, {{vehicle = &v}})
+    defer train_destroy(&train)
+    f := car_footprint(&train, 0)
+    c, across := f.centre, [2]f32{f.along.y, -f.along.x}
+    at :: proc(p: [2]f32, h: f32) -> [3]f32 {return {p.x, p.y, h}}
+    testing.expect(t, near(footprint_off(f, c + across * 3), 1.6) && near(footprint_off(f, c + f.along * 3.9), -0.1))
+    testing.expect(t, near(footprint_off(f, c + across * 1.7 + f.along * 4.4), 0.5), "from a corner")
+    testing.expect(t, footprint_cuts(f, at(c + across * 5, 1.7), at(c - across * 5, 1)), "through it")
+    testing.expect(t, !footprint_cuts(f, at(c + across * 5, 1.7), at(c + across * 2, 1)), "this side of it")
+    testing.expect(t, !footprint_cuts(f, at(c + across * 5 + f.along * 5, 1.7), at(c - across * 5 + f.along * 5, 1)), "past its end")
+    testing.expect(t, !footprint_cuts(f, at(c + across * 5, 6), at(c - across * 9, 1)), "over it, from a tower")
+    testing.expect(t, footprint_cuts(f, at(c + across * 5, 6), at(c - across * 2.5, 1)), "but not right behind it")
+}

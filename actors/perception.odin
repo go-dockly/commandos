@@ -28,7 +28,8 @@ PERCEPTION_EPSILON :: 0.00001
 // Height decides sight: the observer's eye stands EYE above its
 // floor (observer_h), the target's body points above its own (target_h) in
 // its stance, and gamemap's ray against the solid spans decides. A guard in
-// a tower sees over a wall; someone crouching behind a car is hidden.
+// a tower sees over a wall; someone crouching behind a car is hidden, and
+// anyone behind a train.
 guard_can_see :: proc(
     observer: geom.Point,
     facing: geom.Point,
@@ -73,5 +74,10 @@ guard_can_see :: proc(
     }
 
     eye := gamemap.eye_point({observer.x, observer.y, observer_h}, .Standing)
-    return gamemap.can_see_body(&level.game_map, eye, {target.x, target.y, target_h}, target_stance)
+    // any part of him, past the map's solids and the trains
+    for part in gamemap.BODY[target_stance] {
+        p := [3]f32{target.x, target.y, target_h + part}
+        if gamemap.can_see(&level.game_map, eye, p) && !mission.traffic_hides(level, eye, p) do return true
+    }
+    return false
 }

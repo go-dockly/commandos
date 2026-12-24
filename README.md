@@ -32,7 +32,7 @@ for p in gamemap rail actors nav game; do odin test $p; done         # the simul
 - Guard awareness states: UNAWARE, SUSPICIOUS, ALERTED and RECOVERING.
 - Last-known-position tracking with sight taking priority over sound.
 - A guard who sees a dead one is alert and shouts (`guard_finds_body`), once for each body; the player comes first.
-- A guard with a single patrol point has a post, and returns to it after a noise or an alert.
+- A guard with a single patrol point has a post, looks the way his `"facing"` says (degrees from the map's +x towards +y), and returns to it after a noise or an alert.
 - Guard investigation, search pauses/scanning and return-to-patrol behaviour.
 - Grid-based A* navigation with obstacle avoidance and diagonal corner-cut prevention.
 - Regression coverage for pursuit steering, pursuit around obstacles, patrol/recovery navigation and the recent moving-target jitter issue.

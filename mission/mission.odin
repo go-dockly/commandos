@@ -42,6 +42,9 @@ Guard_Def :: struct {
     // The height of the floor the route is on, metres (a tower's
     // roof); 0 the ground. Each point lands on the floor nearest it.
     height: f32,
+    // Which way he looks before he walks, and at a post: degrees from the
+    // map's +x towards its +y. 0: along +x.
+    facing: f32,
     speed: f32,
     pause_duration: f32 `json:"pauseDuration"`,
     patrol: []geom.Point,

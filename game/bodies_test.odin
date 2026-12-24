@@ -151,13 +151,13 @@ a_guard_who_can_not_get_there_shouts :: proc(t: ^testing.T) {
 // Whoever has a post goes back to it, from a noise as from a body.
 @(test)
 a_guard_returns_to_his_post :: proc(t: ^testing.T) {
+    south :: proc(g: ^actors.Guard) -> bool {return g.facing.y > 0.999}
     for body in ([]bool{false, true}) {
-        w := with_a_body({{id = "dead", patrol = {{40.5, 50.5}}}, {id = "g", speed = 4, patrol = {{25.2, 50.7}}}})
+        w := with_a_body({{id = "dead", patrol = {{40.5, 50.5}}}, {id = "g", speed = 4, facing = 90, patrol = {{25.2, 50.7}}}})
         defer world_destroy(&w)
         g := &w.guards[1]
-        g.facing = {-1, 0}
         for _ in 0 ..< 60 do update(&w, {}, 1.0 / 60)
-        testing.expect(t, g.position == {25.2, 50.7} && g.facing == {-1, 0}, "he stands as he stood")
+        testing.expect(t, g.position == {25.2, 50.7} && south(g), "he stands as he should")
         g.facing = {1, 0}
         if !body {
             w.guards[0].dead, w.guards[0].speed = false, 0
@@ -169,6 +169,7 @@ a_guard_returns_to_his_post :: proc(t: ^testing.T) {
             left |= g.position.x > 38
         }
         testing.expectf(t, left && distance(g.position, {25.5, 50.5}) < 0.01, "body %v: at %v", body, g.position)
+        testing.expectf(t, south(g), "body %v: looking %v again", body, g.facing)
         at := g.position
         update(&w, {}, 1.0 / 60)
         testing.expect(t, g.position == at, "and stands there")

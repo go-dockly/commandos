@@ -1,7 +1,6 @@
 package actors
 
 import "core:testing"
-import "core:fmt"
 
 import "../mission"
 import "../nav"

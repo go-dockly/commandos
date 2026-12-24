@@ -60,6 +60,7 @@ Guard :: struct {
     h:                  f32, // floor height, metres
     route_h:            f32, // the floor its patrol is on (Guard_Def.height)
     facing:             geom.Point,
+    post_facing:        geom.Point, // which way he looks at his post (Guard_Def.facing)
     awareness:          Guard_Awareness,
     behaviour:          Guard_Behaviour,
     speed:              f32,
@@ -362,12 +363,16 @@ guards_init :: proc(lvl: ^mission.Mission) -> []Guard {
         if len(definition.patrol) > 1 {
             target_index = 1
         }
+        s, c := math.sincos(math.to_radians(definition.facing))
+        facing := geom.Point{c, s}
+
         guards[i] = Guard{
             id = definition.id,
             position = position,
             h = h,
             route_h = definition.height,
-            facing = {1, 0},
+            facing = facing,
+            post_facing = facing,
             awareness = guard_awareness_init(),
             behaviour = .PATROL,
             speed = speed,

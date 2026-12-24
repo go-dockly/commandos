@@ -2,10 +2,8 @@
 package actors
 
 import "core:testing"
-import "core:fmt"
 
 import "../mission"
-import "../nav"
 import "../geom"
 import "../testmap"
 

@@ -1,7 +1,6 @@
 package actors
 
 import "../mission"
-import "../geom"
 
 // ---------------------------------------------------------------------------
 // Recovery: return to nearest patrol waypoint after alert ends

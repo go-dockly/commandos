@@ -57,7 +57,7 @@ One number drives a train: the metres its front has come along the track. Places
 
 A vehicle needs no file beside its model: the nodes' names say what it is (`wheel_1`, `driver_1`, `buffer_front`, `hook_rear`, `shackle_rear`, `link_rear`; the list is at the top of `vehicle.odin`). Models are in metres, face +z and stand with y = 0 on the rails; a wheel's radius is its axle's height.
 
-The mission places them (`mission/trains.odin`), in map metres like spawns and patrols: `vehicles` name the models, `tracks` are lines through points, which may lie outside the map, and `trains` have a place, a speed, cars and stops. A train or a stop goes to the track's nearest place to its `x`, `y`; rails lie on the ground unless a point gives its `h`. What cannot be right is refused with the reason. sandtable's export carries all three over from `mission.base.json`; model paths are relative to the exported mission.
+The mission places them (`mission/trains.odin`), in map metres like spawns and patrols: `vehicles` name the models, `tracks` are lines through points, which may lie outside the map, and `trains` have a place, a speed, cars and stops. A train or a stop goes to the track's nearest place to its `x`, `y`; rails lie on the ground unless a point gives its `h`. What cannot be right is refused with the reason. Draw them in sandtable ([its guide](https://github.com/go-dockly/sandtable/blob/main/docs/tracks.md)), whose export writes all three; model paths are relative to the exported mission.
 
 The models are in [models](https://github.com/go-dockly/models), checked out beside this repository.
 

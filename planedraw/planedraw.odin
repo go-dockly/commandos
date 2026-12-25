@@ -158,9 +158,8 @@ box_lines :: proc(s: ^draw.Shapes, f: rail.Footprint) {
 }
 
 FIRE_LASTS :: f32(70) // seconds until it only smoulders
-@(private) WIND :: [3]f32{0.75, 0, 0.35} // metres a second
+WIND :: [3]f32{0.75, 0, 0.35} // metres a second
 
-@(private)
 Look :: enum {
     Puff,
     Smoke,
@@ -169,7 +168,6 @@ Look :: enum {
     Lick, // turned the way it points
 }
 
-@(private)
 Puff :: struct {
     at:     [3]f32,
     size:   f32, // half its width
@@ -189,9 +187,6 @@ Puff :: struct {
 // do not burn alike.
 effects_add :: proc(s: ^draw.Solid, e: ^Effects, p: ^plane.Model, state: plane.State, at, view_projection: draw.Mat4, seed := 0) {
     if !state.blown && state.lit <= 0 do return
-    // the picture's axes in the world: a puff faces the camera
-    row :: proc(m: draw.Mat4, r: int) -> [3]f32 {return linalg.normalize([3]f32{m[r, 0], m[r, 1], m[r, 2]})}
-    right, up, away := row(view_projection, 0), row(view_projection, 1), row(view_projection, 2)
     flat :: proc(s: ^draw.Solid, e: ^Effects, vp: draw.Mat4, at: [3]f32, size, turn: f32, colour: [4]f32, texture: ^draw.Solid_Texture) {
         sn, cs := math.sincos(turn)
         m := draw.Mat4{size * cs, size * sn, 0, at.x, 0, 0, 1, at.y, size * sn, -size * cs, 0, at.z, 0, 0, 0, 1}
@@ -219,9 +214,7 @@ effects_add :: proc(s: ^draw.Solid, e: ^Effects, p: ^plane.Model, state: plane.S
         }
         for b, i in spot.bursts do if !b.shot {
             q := (at * [4]f32{b.at.x, b.at.y, b.at.z, 1}).xyz
-            burst(&puffs, s, q, b.size, t - b.after, floor, seed * 100 + i)
-            shards(s, q, b.size, t - b.after, floor, seed * 100 + i)
-            streamers(&puffs, q, b.size, t - b.after, floor, seed * 100 + i)
+            blast(&puffs, s, q, b.size, t - b.after, floor, seed * 100 + i)
         }
         places := make([]draw.Mat4, len(p.model.nodes), context.temp_allocator)
         plane.places(p, state, at, places)
@@ -230,14 +223,21 @@ effects_add :: proc(s: ^draw.Solid, e: ^Effects, p: ^plane.Model, state: plane.S
         spot_add(&puffs, &lights, p, state, places, at, floor, seed)
     }
     for l, i in lights do flat(s, e, view_projection, {l.at.x, floor + 0.075 + 0.002 * f32(i), l.at.z}, l.size, 0, l.colour, &e.glow)
+    puffs_add(s, e, puffs[:], view_projection)
+}
 
+// Draws puffs, the farthest first; it moves and sorts them. After everything solid.
+puffs_add :: proc(s: ^draw.Solid, e: ^Effects, puffs: []Puff, view_projection: draw.Mat4) {
+    // the picture's axes in the world: a puff faces the camera
+    row :: proc(m: draw.Mat4, r: int) -> [3]f32 {return linalg.normalize([3]f32{m[r, 0], m[r, 1], m[r, 2]})}
+    right, up, away := row(view_projection, 0), row(view_projection, 1), row(view_projection, 2)
     for &q in puffs {
         q.far = linalg.dot(q.at, away) - q.front
         // so that the ground does not cut it: in the game's straight view that
         // moves it nowhere else
         q.at -= away * q.size * q.lean
     }
-    slice.sort_by(puffs[:], proc(a, b: Puff) -> bool {return a.far > b.far})
+    slice.sort_by(puffs, proc(a, b: Puff) -> bool {return a.far > b.far})
     for q in puffs {
         turn, tall := q.turn, q.tall if q.tall > 0 else 1
         if q.look == .Lick { // seen from the side as far as it can be: never shorter than wide
@@ -257,6 +257,13 @@ effects_add :: proc(s: ^draw.Solid, e: ^Effects, p: ^plane.Model, state: plane.S
         }
         draw.solid_add(s, e.quad, view_projection, m, .Blend, draw.FLAT, q.colour, texture)
     }
+}
+
+// A charge that went off t seconds ago, and what it threw about.
+blast :: proc(out: ^[dynamic]Puff, s: ^draw.Shapes, at: [3]f32, size, t, floor: f32, seed: int) {
+    burst(out, s, at, size, t, floor, seed)
+    shards(s, at, size, t, floor, seed)
+    streamers(out, at, size, t, floor, seed)
 }
 
 @(private)
@@ -478,14 +485,12 @@ fire :: proc(out: ^[dynamic]Puff, at: [3]f32, size, t: f32, seed: int, lasts: f3
     }
 }
 
-@(private)
 smooth :: proc(a, b, x: f32) -> f32 {
     t := clamp((x - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
 }
 
 // Three numbers from 0 to 1, the same for the same k.
-@(private)
 chance :: proc(seed, k: int) -> (out: [3]f32) {
     h := u32(seed) * 0x9E3779B1 + u32(k) * 0x85EBCA77 + 0x2545F491
     for &o in out {

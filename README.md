@@ -19,7 +19,7 @@ odin build . -out:commandos -o:speed
 ./commandos mission/airfield/mission.json                       # one with planes to blow up; needs ../models
 ./commandos ../sandtable/levels/krakow/build/mission.json       # a mission sandtable exported
 ./commandos --shot picture.png                                  # the first frame as a picture, without a window
-for p in gamemap rail plane actors nav game; do odin test $p; done   # the simulation, without a window
+for p in gamemap rail plane wreck actors nav game; do odin test $p; done   # the simulation, without a window
 ```
 
 ## Current baseline
@@ -114,6 +114,21 @@ What happens (`game/sabotage.odin`):
 
 Not there yet: pieces do not hit houses or people, and nobody notices a charge.
 
+## A train and its bridge blown up (`wreck/`)
+
+A plane is blown up where it stands, so how it breaks can be baked. A train is anywhere on its bridge, at any speed. So this is reckoned as it happens: from the moment the charge goes off every car, span and pier block is a stiff box with its weight, 600 steps a second. No window, clock or randomness: the same blast at the same moment is the same wreck, whatever the frames' length.
+
+```
+odin run tools/wreck -o:speed       # SPACE blows it up, 1 .. 5 which pier, UP DOWN the train's speed, S slowly, B the boxes
+```
+
+- **The bridge** (`bridge.odin`): spans lie on piers, and do not stir until a pier under them goes. Then the pier folds, the two spans it carried tip about their other ends and slide off there.
+- **The train** (`wreck.odin`): wheels keep to the rails, also to those of a span that is falling, until they are past the end, lifted or pushed off (`FLANGE`). Couplings hold `COUPLING`, 650 kN: two wagons hanging from one, never an engine. The driver brakes after `NOTICES`, 1 s, and every car by itself once a coupling parts.
+- **Damage**: from a blow of `LOSES_PARTS`, 7 m/s, a car's wheels and doors come off and fly by themselves, and an engine's boiler bursts. `Wreck.hits` tells of every hard blow: where, how fast, how heavy.
+- `wreckdraw/` draws it: lattice girders in place of a model of a bridge, dust, spray, steam, and the charge as `planedraw` has it.
+
+Not there yet: it is not in the game. No mission has a bridge, nobody can lay a charge at one, and nobody is hurt by it. The cars' bodies do not bend or break. Loads and girders are full boxes, water is ground.
+
 ## Test coverage already present
 
 | Test file | Existing coverage |
@@ -132,6 +147,7 @@ Not there yet: pieces do not hit houses or people, and nobody notices a charge.
 | ride_test.odin | The player in a wagon: from stop to stop, out on either side or where there is room; only through an open door, and on its last moment; seen climbing in and dragged out, passed by a calm guard, safe behind shut doors; what is heard; the documents first, the way out aboard |
 | plane_test.odin | A plane read from its model, and what is none; what each spot gives off, and where a flying piece was; its nose where it faces; the pieces where it stood at first, lying still at the end, and the wreck's boxes with them |
 | sabotage_test.odin | Planes among people: in the way, walked round; a charge laid in reach, once; the fuse; who is killed by which burst, and sheltered by a wall; the noise; the wreck in the way where it lies; the player too near; the restart; fire going over to the plane beside it, and not further; one or all to destroy; every way a plane can be wrong |
+| wreck_test.odin | A train on a whole bridge and round a bend as before; a pier cut: its two spans down and no others; falling by the book; the train over the edge, nothing thrown up or sunk in; the same wreck at any frame length; what a coupling holds; cars in time and past it; off the rails and not drawn back; wheels that come off |
 | bodies_test.odin | A dead guard found, shouted about, once; hidden by walls and low crates; the player first, a noise after; out of reach; guards returning to their posts |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 
@@ -148,7 +164,7 @@ Do not add duplicate tests for these behaviours without first identifying a spec
 - Within one `game.update`, a heard footstep turns the guard towards the noise before the perception pass runs. A guard with a clear view of the player can therefore hear, turn and see in the same frame, and sight then replaces the sound as the last-known source.
 - The current jitter regression checks moving-target pursuit over time and caps coarse direction changes at 80 over 400 updates. It is useful coverage, but the threshold is permissive and should be treated as a regression guard, not proof of perfect pursuit.
 - Navigation is gamemap's A* over (layer, x, y) nodes and links; `nav.find_path` wraps it for the actors. `navigation_bench_test.odin` is the measuring tool: it does nothing in a normal `odin test nav`, and `odin test nav -o:speed -define:NAV_BENCH=true -define:ODIN_TEST_NAMES=nav.bench_navigation -define:ODIN_TEST_THREADS=1` logs timings on Eagle Nest's map for a long route, a short patrol leg, an empty map, an unreachable goal and a burst of guards replanning in one frame. Last run (2026-12-06, Linux x86-64, `-o:speed`): spawn to extraction 0.21 ms, a patrol leg 0.07 ms, 8 replans in a frame 1.6 ms (9.5% of 16.6 ms), 64 replans 12.7 ms, an unreachable goal 3.9 ms.
-- Every folder is an Odin package: `game/` (the world and its update), `actors/`, `mission/`, `nav/`, `gamemap/`, `rail/`, `plane/` and `geom/` make up the simulation, `camera/` and `render/` show it, `raildraw/` draws tracks and trains (for `render/`, `tools/train` and sandtable), `planedraw/` planes and their blasts (for `render/` and `tools/plane`), `testmap/` is for tests.
+- Every folder is an Odin package: `game/` (the world and its update), `actors/`, `mission/`, `nav/`, `gamemap/`, `rail/`, `plane/`, `wreck/` and `geom/` make up the simulation, `camera/` and `render/` show it, `raildraw/` draws tracks and trains (for `render/`, `tools/train` and sandtable), `planedraw/` planes and their blasts (for `render/` and `tools/plane`), `wreckdraw/` a bridge and a train coming down (for `tools/wreck`), `testmap/` is for tests.
 - Keep gameplay geometry authoritative and independent of rendering. Gaussian splatting and production art remain later visual milestones, not prerequisites for the first playable mission.
 
 ## What is not yet a complete playable mission
@@ -187,7 +203,7 @@ Build the smallest complete loop using the existing greybox:
 - Work from the current main state unless a different branch is explicitly agreed.
 - Inspect the current implementation and tests before proposing new tests or changing behaviour.
 - Avoid duplicating existing coverage; identify the precise missing behaviour first.
-- Make one focused change at a time, run the tests (`odin test` on `gamemap`, `rail`, `plane`, `actors`, `nav` and `game`), and report the actual result.
+- Make one focused change at a time, run the tests (`odin test` on `gamemap`, `rail`, `plane`, `wreck`, `actors`, `nav` and `game`), and report the actual result.
 - Keep patches aligned with the current source files; do not assume an older file layout or enum/state model.
 - Preserve the separation between mission/gameplay geometry and rendering.
 - Update this document when a milestone materially changes what is implemented or what remains.

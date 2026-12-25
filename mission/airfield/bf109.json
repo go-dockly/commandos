@@ -1,0 +1,21 @@
+{
+  "id": "fighters",
+  "title": "The Fighters",
+  "version": 1,
+  "map": "map.json",
+  "playerSpawn": { "x": 9, "y": 66 },
+  "extraction": { "x": 122, "y": 79, "radius": 5 },
+  "objective": { "id": "sabotage", "type": "destroy" },
+  "guards": [
+    { "id": "noses", "speed": 2.6, "pauseDuration": 2.5, "patrol": [ { "x": 28, "y": 57 }, { "x": 108, "y": 57 } ] },
+    { "id": "tails", "speed": 2.6, "pauseDuration": 2, "patrol": [ { "x": 106, "y": 27 }, { "x": 24, "y": 27 } ] },
+    { "id": "between", "speed": 2.2, "pauseDuration": 4, "patrol": [ { "x": 67, "y": 31 }, { "x": 67, "y": 50 } ] },
+    { "id": "gate", "facing": 180, "speed": 2.6, "pauseDuration": 2, "patrol": [ { "x": 110, "y": 66 } ] }
+  ],
+  "planes": [
+    { "id": "first", "model": "../../../models/plane/bf109e_black12.gltf", "x": 36, "y": 44, "facing": 90 },
+    { "id": "second", "model": "../../../models/plane/bf109e_white7.gltf", "x": 48.5, "y": 44, "facing": 90 },
+    { "id": "third", "model": "../../../models/plane/bf109e_black12.gltf", "x": 87, "y": 44, "facing": 90 },
+    { "id": "fourth", "model": "../../../models/plane/bf109e_white7.gltf", "x": 99.5, "y": 44, "facing": 90 }
+  ]
+}

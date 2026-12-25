@@ -102,6 +102,7 @@ The mission places them (`mission/planes.odin`), in map metres: `"planes": [{ "i
 ./commandos mission/airfield/mission.json    # three bombers on an apron, four guards
 ./commandos mission/airfield/fighters.json   # four fighters in two pairs, close enough for one to set off the other
 ./commandos mission/airfield/ju52.json       # three transports: the right charge takes two, the third needs its own
+./commandos mission/airfield/stuka.json      # three Stukas wingtip to wingtip: the right charge takes all three
 odin run tools/plane                         # one to blow up: 1 2 3, SPACE, B
 ```
 
@@ -149,6 +150,7 @@ Not there yet: it is not in the game. No mission has a bridge, nobody can lay a 
 | plane_test.odin | A plane read from its model, and what is none; what each spot gives off, and where a flying piece was; its nose where it faces; the pieces where it stood at first, lying still at the end, and the wreck's boxes with them |
 | sabotage_test.odin | Planes among people: in the way, walked round; a charge laid in reach, once; the fuse; who is killed by which burst, and sheltered by a wall; the noise; the wreck in the way where it lies; the player too near; the restart; fire going over to the plane beside it, and not further; one or all to destroy; every way a plane can be wrong |
 | wreck_test.odin | A train on a whole bridge and round a bend as before; a pier cut: its two spans down and no others; falling by the book; the train over the edge, nothing thrown up or sunk in; the same wreck at any frame length; what a coupling holds; cars in time and past it; off the rails and not drawn back; wheels that come off |
+| stuka_test.odin | The Stukas of `mission/airfield/stuka.json`, from `../models`: every charge can be laid and got away from, which neighbour catches fire from it, all three gone by the one at the middle nose, the way out open; guards keep their rounds; the pieces whole at first, lying on the ground at the end |
 | bodies_test.odin | A dead guard found, shouted about, once; hidden by walls and low crates; the player first, a noise after; out of reach; guards returning to their posts |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 

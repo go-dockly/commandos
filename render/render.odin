@@ -3,11 +3,15 @@ package render
 import "../actors"
 import "../game"
 import "../gamemap"
+import "../mission"
 import "../nav"
+import "../plane"
+import "../planedraw"
 import "../rail"
 import "../raildraw"
 import "../geom"
 
+import "core:math"
 import "vendor:wgpu"
 
 import "../../owgpu/gpu"
@@ -48,6 +52,8 @@ Renderer :: struct {
     edges: draw.Solid_Mesh,
     rails: draw.Solid_Mesh,
     machines: map[^rail.Vehicle]raildraw.Machine,
+    planes: map[^plane.Model]planedraw.Machine,
+    effects: planedraw.Effects,
 }
 
 // Falls on the models; the greybox round them is flat.
@@ -69,6 +75,8 @@ init :: proc(r: ^Renderer, g: ^gpu.Device, level: game.World) -> (ok: bool) {
     for &t in lvl.railway.tracks do raildraw.track_shapes(&shapes, &t)
     r.rails = draw.solid_mesh(g, shapes.opaque[:])
     for &v in lvl.railway.vehicles do r.machines[&v] = raildraw.machine_make(g, &r.solid, v.model)
+    for m in lvl.hangar.models do r.planes[m] = planedraw.machine_make(g, &r.solid, m)
+    if len(r.planes) > 0 do r.effects = planedraw.effects_make(g, &r.solid)
     return gpu.errors == 0 // a shader that does not compile is one, and printed
 }
 
@@ -78,6 +86,9 @@ destroy :: proc(r: ^Renderer) {
     draw.solid_mesh_free(&r.rails)
     for _, &m in r.machines do raildraw.machine_destroy(&m)
     delete(r.machines)
+    for _, &m in r.planes do planedraw.machine_destroy(&m)
+    delete(r.planes)
+    planedraw.effects_destroy(&r.effects)
     draw.depth_destroy(&r.depth)
     draw.canvas_destroy(&r.canvas)
     draw.solid_destroy(&r.solid)
@@ -117,7 +128,13 @@ frame :: proc(
         raildraw.train_add(&r.solid, &t.train, r.machines, view_projection, SUN)
         raildraw.steam_add(&r.solid, &t.train)
     }
+    for s, i in state.planes {
+        m := state.level.hangar.of[i]
+        planedraw.plane_add(&r.solid, &r.planes[m], m, s, state.level.hangar.at[i], view_projection, SUN)
+    }
     world(&r.solid, state, debug_path)
+    // see-through, so after all that is not
+    for s, i in state.planes do planedraw.effects_add(&r.solid, &r.effects, state.level.hangar.of[i], s, state.level.hangar.at[i], view_projection, i)
     draw.solid_draw(r.g, &r.solid, pass, view_projection)
     wgpu.RenderPassEncoderEnd(pass)
     wgpu.RenderPassEncoderRelease(pass)
@@ -137,6 +154,7 @@ point_to_world :: proc(p: geom.Point, height: f32 = 0) -> [3]f32 {
 world :: proc(s: ^draw.Shapes, world: game.World, debug_path: nav.Path) {
     render_debug_path(s, debug_path)
     render_objective(s, world)
+    render_charges(s, world)
     render_extraction(s, world)
     if world.ride.state == .Aboard do render_stowaway(s, world)
     else do render_player(s, world.player)
@@ -162,7 +180,7 @@ render_debug_path :: proc(s: ^draw.Shapes, path: nav.Path) {
 
 // Objective marker: gold until retrieved, then greyed out.
 render_objective :: proc(s: ^draw.Shapes, world: game.World) {
-    if world.level.objective.id == "" {
+    if world.level.objective.id == "" || world.level.objective.kind == mission.DESTROY {
         return
     }
 
@@ -172,6 +190,22 @@ render_objective :: proc(s: ^draw.Shapes, world: game.World) {
     }
 
     draw.shape_box(s, {world.level.objective.x, 0.5, world.level.objective.y}, {1.2, 1, 1.2}, color)
+}
+
+// Where a charge can be laid, and one that is: it blinks, faster towards the end.
+render_charges :: proc(s: ^draw.Shapes, world: game.World) {
+    for p, i in world.planes do if !p.blown {
+        at := world.level.hangar.at[i]
+        for c, k in world.level.hangar.of[i].spots {
+            q := plane.on_map(at, c.at)
+            if !p.armed {
+                draw.shape_sphere(s, {q.x, q.z, q.y}, 0.16, GOLD)
+            } else if k == p.spot {
+                on := math.mod(p.time * (4 if p.time < 3 else 1.5), 1) < 0.5
+                draw.shape_sphere(s, {q.x, q.z, q.y}, 0.3, RED if on else MAROON)
+            }
+        }
+    }
 }
 
 // Extraction: faded while locked, solid green once the objective is complete.

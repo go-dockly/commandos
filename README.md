@@ -16,9 +16,10 @@ Check out [owgpu](https://github.com/go-dockly/owgpu) beside this repository and
 odin build . -out:commandos -o:speed
 ./commandos                                                     # Operation Eagle Nest
 ./commandos mission/railway/mission.json                        # one with a train; needs ../models
+./commandos mission/airfield/mission.json                       # one with planes to blow up; needs ../models
 ./commandos ../sandtable/levels/krakow/build/mission.json       # a mission sandtable exported
 ./commandos --shot picture.png                                  # the first frame as a picture, without a window
-for p in gamemap rail actors nav game; do odin test $p; done         # the simulation, without a window
+for p in gamemap rail plane actors nav game; do odin test $p; done   # the simulation, without a window
 ```
 
 ## Current baseline
@@ -41,7 +42,7 @@ for p in gamemap rail actors nav game; do odin test $p; done         # the simul
 - Extraction gated on the objective, a success outcome that freezes the world, and restart (R) via `world_reset`.
 - Failure: any guard touching the player (overlapping circles) ends the mission as `FAILED`, whatever the guard's awareness state; so does a moving train. The world freezes until restart.
 - Greybox feedback: objective marker, locked/unlocked extraction pad, objective status text and a mission-complete banner.
-- Rendering is separated from the simulation. `render/render.odin` (3D scene) and `render/hud.odin` (2D overlay) read a `World` by value and draw the map the rules use (floors at their heights, solid spans as boxes, links), so what you see is what blocks movement and sight, at its real height. `main.odin` is only the window, camera, input and frame loop. Only `main.odin` and the `render/`, `raildraw/` and `camera/` packages touch the window and the GPU, through owgpu's `window/` and `draw/`.
+- Rendering is separated from the simulation. `render/render.odin` (3D scene) and `render/hud.odin` (2D overlay) read a `World` by value and draw the map the rules use (floors at their heights, solid spans as boxes, links), so what you see is what blocks movement and sight, at its real height. `main.odin` is only the window, camera, input and frame loop. Only `main.odin` and the `render/`, `raildraw/`, `planedraw/` and `camera/` packages touch the window and the GPU, through owgpu's `window/` and `draw/`.
 
 ## Gameplay map (`gamemap/`)
 
@@ -87,6 +88,28 @@ In the Yard the train halts three times: by the spawn, at the station, by the wa
 
 Not there yet: points.
 
+## Planes (`plane/`)
+
+Parked aircraft that can be blown up. `plane.odin` reads one from its model and says where its pieces are at any time after the blast, without a window, a clock or randomness; `planedraw/` draws it and the fire, for `render/` and `tools/plane`.
+
+A model holds the plane twice: under `whole` as it stands, under `broken` cut in pieces, which are shown from the moment the charge goes off, behind the flash. How they fly is baked, one clip of 9 s for each place a charge can lie, so a blast is always the same and a saved one is two numbers. After it they lie where the clip left them. As with vehicles the nodes' names say the rest (`charge_*`, `burst_*`, `fire_*`, `solid_*`, `wreck_*`, clips `blast_*`; the list is at the top of `plane.odin`).
+
+The mission places them (`mission/planes.odin`), in map metres: `"planes": [{ "id", "model", "x", "y", "facing" }]`, facing in degrees like a guard's post. An objective of `"type": "destroy"` is done when the plane it names in `"plane"` is gone, or all of them if it names none.
+
+```
+./commandos mission/airfield/mission.json    # three bombers on an apron, four guards
+odin run tools/plane                         # one to blow up: 1 2 3, SPACE, B
+```
+
+What happens (`game/sabotage.odin`):
+
+- `E` within `PLANT_REACH` of a wheel bay or the nose lays a charge there. It goes off after `FUSE`, 8 s, and cannot be taken back. One plane takes one.
+- Each burst kills who is within `DEADLY_REACH` (7.5 m) times its size, the player (`FAILED`) and guards alike, unless a wall stands between. The fuel goes up a moment after the charge, and reaches further.
+- The bang is heard all over the airfield, and guards come to look: a second plane is easier, or harder, for it.
+- A plane blocks sight and movement, and guards walk round it. So do the big pieces of its wreck, where they lie; small ones are in nobody's way.
+
+Not there yet: pieces do not hit each other, houses or people, a blast does not set off the plane next to it, and nobody notices a charge.
+
 ## Test coverage already present
 
 | Test file | Existing coverage |
@@ -103,6 +126,8 @@ Not there yet: points.
 | trains_test.odin | Trains out of a mission file: on the ground, halting, going on, starting again with the mission; every way a train can be wrong, refused for its own reason |
 | traffic_test.odin | Trains among people: stopped by one, leaving one that stopped right beside, run over or just beside it, hidden behind it; a guard waiting, lured, stopping at its side, walking round, planning anew; footsteps drowned; a body under it; the restart; bridges |
 | ride_test.odin | The player in a wagon: from stop to stop, out on either side or where there is room; only through an open door, and on its last moment; seen climbing in and dragged out, passed by a calm guard, safe behind shut doors; what is heard; the documents first, the way out aboard |
+| plane_test.odin | A plane read from its model, and what is none; its nose where it faces; the pieces where it stood at first, lying still at the end, and the wreck's boxes with them |
+| sabotage_test.odin | Planes among people: in the way, walked round; a charge laid in reach, once; the fuse; who is killed by which burst, and sheltered by a wall; the noise; the wreck in the way where it lies; the player too near; the restart; one or all to destroy; every way a plane can be wrong |
 | bodies_test.odin | A dead guard found, shouted about, once; hidden by walls and low crates; the player first, a noise after; out of reach; guards returning to their posts |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 
@@ -119,7 +144,7 @@ Do not add duplicate tests for these behaviours without first identifying a spec
 - Within one `game.update`, a heard footstep turns the guard towards the noise before the perception pass runs. A guard with a clear view of the player can therefore hear, turn and see in the same frame, and sight then replaces the sound as the last-known source.
 - The current jitter regression checks moving-target pursuit over time and caps coarse direction changes at 80 over 400 updates. It is useful coverage, but the threshold is permissive and should be treated as a regression guard, not proof of perfect pursuit.
 - Navigation is gamemap's A* over (layer, x, y) nodes and links; `nav.find_path` wraps it for the actors. `navigation_bench_test.odin` is the measuring tool: it does nothing in a normal `odin test nav`, and `odin test nav -o:speed -define:NAV_BENCH=true -define:ODIN_TEST_NAMES=nav.bench_navigation -define:ODIN_TEST_THREADS=1` logs timings on Eagle Nest's map for a long route, a short patrol leg, an empty map, an unreachable goal and a burst of guards replanning in one frame. Last run (2026-12-06, Linux x86-64, `-o:speed`): spawn to extraction 0.21 ms, a patrol leg 0.07 ms, 8 replans in a frame 1.6 ms (9.5% of 16.6 ms), 64 replans 12.7 ms, an unreachable goal 3.9 ms.
-- Every folder is an Odin package: `game/` (the world and its update), `actors/`, `mission/`, `nav/`, `gamemap/`, `rail/` and `geom/` make up the simulation, `camera/` and `render/` show it, `raildraw/` draws tracks and trains (for `render/`, `tools/train` and sandtable), `testmap/` is for tests.
+- Every folder is an Odin package: `game/` (the world and its update), `actors/`, `mission/`, `nav/`, `gamemap/`, `rail/`, `plane/` and `geom/` make up the simulation, `camera/` and `render/` show it, `raildraw/` draws tracks and trains (for `render/`, `tools/train` and sandtable), `planedraw/` planes and their blasts (for `render/` and `tools/plane`), `testmap/` is for tests.
 - Keep gameplay geometry authoritative and independent of rendering. Gaussian splatting and production art remain later visual milestones, not prerequisites for the first playable mission.
 
 ## What is not yet a complete playable mission
@@ -158,7 +183,7 @@ Build the smallest complete loop using the existing greybox:
 - Work from the current main state unless a different branch is explicitly agreed.
 - Inspect the current implementation and tests before proposing new tests or changing behaviour.
 - Avoid duplicating existing coverage; identify the precise missing behaviour first.
-- Make one focused change at a time, run the tests (`odin test` on `gamemap`, `rail`, `actors`, `nav` and `game`), and report the actual result.
+- Make one focused change at a time, run the tests (`odin test` on `gamemap`, `rail`, `plane`, `actors`, `nav` and `game`), and report the actual result.
 - Keep patches aligned with the current source files; do not assume an older file layout or enum/state model.
 - Preserve the separation between mission/gameplay geometry and rendering.
 - Update this document when a milestone materially changes what is implemented or what remains.

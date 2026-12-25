@@ -1,0 +1,650 @@
+{
+	"format": "commandos-map",
+	"version": 1,
+	"bin": "map.bin",
+	"frame": {
+		"origin": [
+			0.0,
+			0.0
+		],
+		"size": [
+			130.0,
+			92.0
+		],
+		"yaw": 0.0,
+		"worldScale": 1.0,
+		"ground": 0.0
+	},
+	"cell": 1.0,
+	"w": 130,
+	"h": 92,
+	"layers": [
+		{
+			"name": "ground",
+			"x": 0,
+			"y": 0,
+			"w": 130,
+			"h": 92
+		}
+	],
+	"features": [
+		{
+			"id": "b:0",
+			"kind": "Building",
+			"footprint": [
+				[
+					[
+						26.0,
+						4.0
+					],
+					[
+						54.0,
+						4.0
+					],
+					[
+						54.0,
+						24.0
+					],
+					[
+						26.0,
+						24.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 9.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "b:1",
+			"kind": "Building",
+			"footprint": [
+				[
+					[
+						62.0,
+						4.0
+					],
+					[
+						90.0,
+						4.0
+					],
+					[
+						90.0,
+						24.0
+					],
+					[
+						62.0,
+						24.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 9.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "b:2",
+			"kind": "Building",
+			"footprint": [
+				[
+					[
+						98.0,
+						8.0
+					],
+					[
+						110.0,
+						8.0
+					],
+					[
+						110.0,
+						22.0
+					],
+					[
+						98.0,
+						22.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 4.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "w:3",
+			"kind": "Wall",
+			"footprint": [
+				[
+					[
+						6.0,
+						26.0
+					],
+					[
+						18.0,
+						26.0
+					],
+					[
+						18.0,
+						27.0
+					],
+					[
+						6.0,
+						27.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.5,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "w:4",
+			"kind": "Wall",
+			"footprint": [
+				[
+					[
+						6.0,
+						26.0
+					],
+					[
+						7.0,
+						26.0
+					],
+					[
+						7.0,
+						56.0
+					],
+					[
+						6.0,
+						56.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.5,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "w:5",
+			"kind": "Wall",
+			"footprint": [
+				[
+					[
+						118.0,
+						26.0
+					],
+					[
+						119.0,
+						26.0
+					],
+					[
+						119.0,
+						60.0
+					],
+					[
+						118.0,
+						60.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.5,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:6",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						28.0,
+						62.0
+					],
+					[
+						32.0,
+						62.0
+					],
+					[
+						32.0,
+						64.0
+					],
+					[
+						28.0,
+						64.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:7",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						33.0,
+						63.0
+					],
+					[
+						35.0,
+						63.0
+					],
+					[
+						35.0,
+						65.0
+					],
+					[
+						33.0,
+						65.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.2,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:8",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						52.0,
+						63.0
+					],
+					[
+						55.0,
+						63.0
+					],
+					[
+						55.0,
+						66.0
+					],
+					[
+						52.0,
+						66.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:9",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						53.0,
+						38.0
+					],
+					[
+						55.0,
+						38.0
+					],
+					[
+						55.0,
+						41.0
+					],
+					[
+						53.0,
+						41.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.2,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:10",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						78.0,
+						38.0
+					],
+					[
+						80.0,
+						38.0
+					],
+					[
+						80.0,
+						40.0
+					],
+					[
+						78.0,
+						40.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:11",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						80.0,
+						39.0
+					],
+					[
+						81.0,
+						39.0
+					],
+					[
+						81.0,
+						40.0
+					],
+					[
+						80.0,
+						40.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:12",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						76.0,
+						63.0
+					],
+					[
+						81.0,
+						63.0
+					],
+					[
+						81.0,
+						65.0
+					],
+					[
+						76.0,
+						65.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:13",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						96.0,
+						62.0
+					],
+					[
+						99.0,
+						62.0
+					],
+					[
+						99.0,
+						65.0
+					],
+					[
+						96.0,
+						65.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.4,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:14",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						14.0,
+						44.0
+					],
+					[
+						17.0,
+						44.0
+					],
+					[
+						17.0,
+						50.0
+					],
+					[
+						14.0,
+						50.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.4,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:15",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						113.0,
+						40.0
+					],
+					[
+						115.0,
+						40.0
+					],
+					[
+						115.0,
+						45.0
+					],
+					[
+						113.0,
+						45.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 2.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:16",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						53.0,
+						53.0
+					],
+					[
+						54.0,
+						53.0
+					],
+					[
+						54.0,
+						55.0
+					],
+					[
+						53.0,
+						55.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		},
+		{
+			"id": "v:17",
+			"kind": "Volume",
+			"footprint": [
+				[
+					[
+						80.0,
+						54.0
+					],
+					[
+						82.0,
+						54.0
+					],
+					[
+						82.0,
+						55.0
+					],
+					[
+						80.0,
+						55.0
+					]
+				]
+			],
+			"base": 0.0,
+			"height": 1.0,
+			"bottom": 0.0,
+			"roof": "Flat",
+			"walkableRoof": false,
+			"trunk": 0.0,
+			"at": [
+				0.0,
+				0.0
+			]
+		}
+	],
+	"links": [
+
+	],
+	"interiors": [
+
+	]
+}

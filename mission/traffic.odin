@@ -2,7 +2,8 @@ package mission
 
 // Where the trains are this frame, for whoever walks and looks: update it once
 // the trains moved (game.update does), and step_collides, the guards' eyes and
-// their routes all go by it. A mission without trains has none of it.
+// their routes all go by it. A mission without trains has none of it, but for
+// the planes that are parked in it, and their wrecks (planes.odin).
 
 import "core:math"
 import "core:math/linalg"
@@ -40,7 +41,8 @@ Traffic :: struct {
     cars: [dynamic]Car_Box,
     ahead: [dynamic][3]f32, // where a moving train is or will be within LOOKOUT_TIME
     parked: [dynamic]bool, // a train each: it stands
-    closed: []bool, // the map's cells under parked trains, for gamemap.Agent; empty: none
+    still: [dynamic]rail.Footprint, // planes and wrecks
+    closed: []bool, // the map's cells under parked trains and planes, for gamemap.Agent; empty: none
 }
 
 // true if a train came to a stand or left: routes planned before are off.
@@ -68,6 +70,7 @@ traffic_destroy :: proc(t: ^Traffic) {
     delete(t.cars)
     delete(t.ahead)
     delete(t.parked)
+    delete(t.still)
     delete(t.closed)
     t^ = {}
 }
@@ -79,8 +82,19 @@ close_cells :: proc(lvl: ^Mission, trains: []rail.Run) {
     t.closed = nil
     // so far off that a body walking from cell to cell does not cut a corner
     clear_of := math.sqrt((MAP_BODY_RADIUS + 0.02) * (MAP_BODY_RADIUS + 0.02) + m.cell * m.cell / 2)
-    for &r, i in trains do if t.parked[i] {
+    close :: proc(t: ^Traffic, m: ^gamemap.Map, f: rail.Footprint, clear_of: f32) {
         if t.closed == nil do t.closed = make([]bool, m.w * m.h)
+        reach := linalg.length(f.half) + clear_of + m.cell
+        x0, y0 := int((f.centre.x - reach) / m.cell), int((f.centre.y - reach) / m.cell)
+        x1, y1 := int((f.centre.x + reach) / m.cell), int((f.centre.y + reach) / m.cell)
+        for y in max(y0, 0) ..= min(y1, m.h - 1) do for x in max(x0, 0) ..= min(x1, m.w - 1) {
+            ground, _ := gamemap.height(m, {0, i32(x), i32(y)})
+            if ground >= f.top || ground + BODY_HEIGHT <= f.floor do continue // on a bridge
+            if rail.footprint_off(f, gamemap.cell_centre(m, x, y)) < clear_of do t.closed[y * m.w + x] = true
+        }
+    }
+    for f in t.still do close(t, m, f, clear_of)
+    for &r, i in trains do if t.parked[i] {
         for k in 0 ..< len(r.train.cars) {
             f := rail.car_footprint(&r.train, k)
             if k == 0 { // longer by the nose
@@ -88,27 +102,25 @@ close_cells :: proc(lvl: ^Mission, trains: []rail.Run) {
                 f.centre += way * NOSE / 2
                 f.half.x += NOSE / 2
             }
-            reach := linalg.length(f.half) + clear_of + m.cell
-            x0, y0 := int((f.centre.x - reach) / m.cell), int((f.centre.y - reach) / m.cell)
-            x1, y1 := int((f.centre.x + reach) / m.cell), int((f.centre.y + reach) / m.cell)
-            for y in max(y0, 0) ..= min(y1, m.h - 1) do for x in max(x0, 0) ..= min(x1, m.w - 1) {
-                ground, _ := gamemap.height(m, {0, i32(x), i32(y)})
-                if ground >= f.top || ground + BODY_HEIGHT <= f.floor do continue // on a bridge
-                if rail.footprint_off(f, gamemap.cell_centre(m, x, y)) < clear_of do t.closed[y * m.w + x] = true
-            }
+            close(t, m, f, clear_of)
         }
     }
 }
 
-// Whether a body on the floor at height h can not step to a point for a train.
+// Whether a body on the floor at height h can not step to a point for a train
+// or a plane.
 // From where it stands, if that is given: whoever is nearer to one than a body
 // can walk up to it (it came to a stand there) may leave or go along it.
 traffic_blocks :: proc(lvl: ^Mission, to: geom.Point, h: f32, from: Maybe(geom.Point) = nil) -> (blocked, moving: bool) {
-    for c in lvl.traffic.cars {
-        if h >= c.top || h + BODY_HEIGHT <= c.floor do continue
-        off := rail.footprint_off(c, {to.x, to.y})
-        if off >= MAP_BODY_RADIUS do continue
-        if p, given := from.?; given && rail.footprint_off(c, {p.x, p.y}) < min(MAP_BODY_RADIUS, off + 1e-4) do continue
+    stops :: proc(f: rail.Footprint, to: geom.Point, h: f32, from: Maybe(geom.Point)) -> bool {
+        if h >= f.top || h + BODY_HEIGHT <= f.floor do return false
+        off := rail.footprint_off(f, {to.x, to.y})
+        if off >= MAP_BODY_RADIUS do return false
+        p, given := from.?
+        return !given || rail.footprint_off(f, {p.x, p.y}) >= min(MAP_BODY_RADIUS, off + 1e-4)
+    }
+    for f in lvl.traffic.still do blocked |= stops(f, to, h, from)
+    for c in lvl.traffic.cars do if stops(c, to, h, from) {
         blocked = true
         moving |= c.speed > 0
     }
@@ -124,9 +136,10 @@ traffic_hits :: proc(lvl: ^Mission, p: geom.Point, h: f32) -> bool {
     return false
 }
 
-// Whether a car stands between two points.
+// Whether a car or a plane stands between two points.
 traffic_hides :: proc(lvl: ^Mission, eye, target: [3]f32) -> bool {
     for c in lvl.traffic.cars do if rail.footprint_cuts(c, eye, target) do return true
+    for f in lvl.traffic.still do if rail.footprint_cuts(f, eye, target) do return true
     return false
 }
 

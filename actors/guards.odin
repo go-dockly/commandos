@@ -187,12 +187,14 @@ guards_replan :: proc(guards: []Guard) {
 
 // Those a train reached die.
 guards_run_over :: proc(guards: []Guard, lvl: ^mission.Mission) {
-    for &g in guards do if !g.dead && mission.traffic_hits(lvl, g.position, g.h) {
-        g.dead = true
-        g.player_visible = false
-        path_follower_clear(&g.patrol.route)
-        path_follower_clear(&g.investigation)
-    }
+    for &g in guards do if !g.dead && mission.traffic_hits(lvl, g.position, g.h) do guard_die(&g)
+}
+
+guard_die :: proc(g: ^Guard) {
+    g.dead = true
+    g.player_visible = false
+    path_follower_clear(&g.patrol.route)
+    path_follower_clear(&g.investigation)
 }
 
 // Whether guard i sees one of the dead he did not know of. He is alert then,

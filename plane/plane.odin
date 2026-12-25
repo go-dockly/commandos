@@ -1,0 +1,182 @@
+package plane
+
+// A parked plane that can be blown up, read from its model by its nodes' names,
+// as rail reads a vehicle. No window, no clock, no randomness.
+//
+// The model: metres, y up, facing +z, y = 0 the ground. Two planes in one file,
+// of which one is drawn: as it stands, and the same in pieces.
+//
+//   whole                    everything under it: before
+//   broken                   everything under it: after
+//   charge_<spot>            empty: where a charge is laid. One spot at least
+//   clip blast_<spot>        moves the pieces from where they were to where they
+//                            come to lie. The wreck is its last key
+//   burst_<spot>_1, _2 ..    empty: where it bursts. Its scale is no size but
+//                            x: how big, 1 a charge; y: seconds after the first
+//   fire_1, fire_2 ..        empty, under the piece that burns; scale x: how big
+//   solid_1, solid_2 ..      empty: a box on the ground that is in the way.
+//                            Scale: half its width, its height, half its length
+//                            along the node's z
+//   wreck_<spot>_1 ..        the same, of the wreck
+
+import "core:fmt"
+import "core:math"
+import "core:math/linalg"
+import "core:strings"
+
+import "../rail"
+
+import "../../owgpu/glb"
+
+Mat4 :: matrix[4, 4]f32
+
+Burst :: struct {
+    at:    [3]f32, // in the model
+    size:  f32,
+    after: f32, // seconds
+}
+
+Fire :: struct {
+    node: int,
+    size: f32,
+}
+
+Spot :: struct {
+    name:   string, // a node's, without its "charge_"
+    at:     [3]f32,
+    clip:   int,
+    bursts: []Burst, // in the order they come
+    wreck:  []rail.Footprint, // in the model: x and z
+}
+
+Model :: struct {
+    model:  glb.Model,
+    broken: []bool, // a node each: under "broken"
+    spots:  []Spot,
+    solid:  []rail.Footprint,
+    fires:  []Fire,
+}
+
+// What became of one.
+State :: struct {
+    armed: bool,
+    blown: bool,
+    spot:  int, // of the charge
+    time:  f32, // seconds until it bursts; since then, once it is blown
+}
+
+// Reads a model. err is "" if it is a plane; temp allocated.
+load :: proc(path: string) -> (p: Model, err: string) {
+    m, e := glb.load(path, apart = true)
+    if e != "" do return {}, e
+    p, err = plane_make(m)
+    if err != "" do destroy(&p)
+    return
+}
+
+// Takes the model over, whatever comes of it.
+plane_make :: proc(m: glb.Model) -> (p: Model, err: string) {
+    p.model = m
+    at := glb.rest(m, context.temp_allocator)
+
+    whole, broken := glb.find(m, "whole"), glb.find(m, "broken")
+    if whole < 0 || broken < 0 do return p, "no nodes \"whole\" and \"broken\""
+    p.broken = make([]bool, len(m.nodes))
+    for &b, i in p.broken {
+        for up, steps := i, 0; up >= 0 && steps <= len(m.nodes); up, steps = m.nodes[up].parent, steps + 1 do b |= up == broken
+    }
+
+    spots := make([dynamic]Spot)
+    for n, i in m.nodes do if strings.has_prefix(n.name, "charge_") {
+        s := Spot{name = n.name[len("charge_"):], at = at[i][3].xyz}
+        s.clip = glb.find_clip(m, fmt.tprintf("blast_%s", s.name))
+        bursts := make([dynamic]Burst)
+        for k := 1; ; k += 1 {
+            b := glb.find(m, fmt.tprintf("burst_%s_%d", s.name, k))
+            if b < 0 do break
+            append(&bursts, Burst{at[b][3].xyz, m.nodes[b].pose.scale.x, m.nodes[b].pose.scale.y})
+        }
+        s.bursts = bursts[:]
+        s.wreck = boxes(m, at, fmt.tprintf("wreck_%s", s.name))
+        append(&spots, s)
+        if s.clip < 0 && err == "" do err = fmt.tprintf("charge_%s without a clip blast_%s", s.name, s.name)
+        if len(s.bursts) == 0 && err == "" do err = fmt.tprintf("charge_%s without a burst_%s_1", s.name, s.name)
+    }
+    p.spots = spots[:]
+    if len(p.spots) == 0 && err == "" do err = "nowhere to lay a charge (charge_<spot>)"
+
+    p.solid = boxes(m, at, "solid")
+    fires := make([dynamic]Fire)
+    for k := 1; ; k += 1 {
+        f := glb.find(m, fmt.tprintf("fire_%d", k))
+        if f < 0 do break
+        append(&fires, Fire{f, m.nodes[f].pose.scale.x})
+    }
+    p.fires = fires[:]
+    return
+}
+
+destroy :: proc(p: ^Model) {
+    for s in p.spots {
+        delete(s.bursts)
+        delete(s.wreck)
+    }
+    delete(p.spots)
+    delete(p.solid)
+    delete(p.fires)
+    delete(p.broken)
+    glb.destroy(&p.model)
+    p^ = {}
+}
+
+@(private)
+boxes :: proc(m: glb.Model, at: []Mat4, name: string) -> []rail.Footprint {
+    out := make([dynamic]rail.Footprint)
+    for k := 1; ; k += 1 {
+        i := glb.find(m, fmt.tprintf("%s_%d", name, k))
+        if i < 0 do break
+        half := m.nodes[i].pose.scale
+        c, z := at[i][3], at[i][2]
+        append(&out, rail.Footprint{{c.x, c.z}, linalg.normalize0([2]f32{z.x, z.z}), {half.z, half.x}, c.y, c.y + half.y})
+    }
+    return out[:]
+}
+
+// Where a plane stands: on the map at x, y, the floor there h high, its nose
+// turned `facing` degrees from the map's +x towards its +y.
+place :: proc(x, y, h, facing: f32) -> Mat4 {
+    s, c := math.sincos(math.to_radians(facing))
+    return Mat4{
+        s, 0, c, x,
+        0, 1, 0, h,
+        -c, 0, s, y,
+        0, 0, 0, 1,
+    }
+}
+
+// A point of the model on the map: x, y and height.
+on_map :: proc(at: Mat4, p: [3]f32) -> [3]f32 {
+    return (at * [4]f32{p.x, p.y, p.z, 1}).xzy
+}
+
+// A box of the model on the map.
+box_on_map :: proc(at: Mat4, f: rail.Footprint) -> rail.Footprint {
+    c := at * [4]f32{f.centre.x, f.floor, f.centre.y, 1}
+    d := at * [4]f32{f.along.x, 0, f.along.y, 0}
+    return {{c.x, c.z}, {d.x, d.z}, f.half, c.y, c.y + f.top - f.floor}
+}
+
+// What of it is in the way now.
+in_the_way :: proc(p: ^Model, s: State) -> []rail.Footprint {
+    return p.spots[s.spot].wreck if s.blown else p.solid
+}
+
+// Every node's place in the world. The pieces lie as the blast left them.
+places :: proc(p: ^Model, s: State, at: Mat4, out: []Mat4) {
+    m := p.model
+    poses := make([]glb.Pose, len(m.nodes), context.temp_allocator)
+    for n, i in m.nodes do poses[i] = n.pose
+    if s.blown do glb.clip_pose(m.clips[p.spots[s.spot].clip], s.time, poses)
+    glb.places(m, poses, out)
+    for &o in out do o = at * o
+}

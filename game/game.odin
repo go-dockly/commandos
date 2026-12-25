@@ -44,12 +44,19 @@ update :: proc(world: ^World, input: Input, dt: f32) {
         }
     }
 
+    // Charges burn down and go off.
+    if len(world.planes) > 0 && !sabotage_update(world, dt) {
+        world.outcome = .FAILED
+        return
+    }
+
     // 1. Update player movement and deliver emitted footsteps. Interact
     //    next to a ladder (on a map) takes it instead of the objective; at a
-    //    wagon's open door it climbs in, but the objective comes first.
+    //    plane it lays a charge, at a wagon's open door it climbs in, but the
+    //    objective comes first.
     in_wagon := world.ride.state != .None
     took_link := !in_wagon && input.interact && actors.player_try_link(player, lvl)
-    if !in_wagon && !took_link && input.interact && !objective_at_hand(world) do in_wagon = ride_board(world)
+    if !in_wagon && !took_link && input.interact && !objective_at_hand(world) && !sabotage_plant(world) do in_wagon = ride_board(world)
     stepped := ride_update(world, input, dt) if in_wagon else actors.player_update(player, input, lvl, dt)
     if stepped {
         make_noise(world, {
@@ -141,5 +148,5 @@ mission_progress_update :: proc(world: ^World, input: Input) {
 
 objective_at_hand :: proc(world: ^World) -> bool {
     o := world.level.objective
-    return !world.objective_complete && world_player_within(world, o.x, o.y, OBJECTIVE_INTERACT_RADIUS)
+    return !world.objective_complete && o.kind != mission.DESTROY && world_player_within(world, o.x, o.y, OBJECTIVE_INTERACT_RADIUS)
 }

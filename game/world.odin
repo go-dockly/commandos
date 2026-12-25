@@ -2,6 +2,7 @@ package game
 
 import "../actors"
 import "../mission"
+import "../plane"
 import "../rail"
 
 // Everything the simulation owns while a mission is running.
@@ -11,9 +12,11 @@ World :: struct {
     player: actors.Player,
     guards: []actors.Guard,
     trains: []rail.Run,
+    planes: []plane.State, // the mission's, in its order
     objective_complete: bool,
     outcome: mission.Outcome,
     run_over: bool, // failed under a train
+    blown_up: bool, // failed too near a plane that went up
     ride: Ride, // the player in a wagon
 }
 
@@ -42,19 +45,24 @@ world_reset :: proc(world: ^World) {
     world.trains = mission.trains_make(&world.level)
     mission.traffic_destroy(&world.level.traffic) // where the last try's stood
     if len(world.trains) > 0 do mission.traffic_update(&world.level, world.trains)
+    delete(world.planes)
+    world.planes = make([]plane.State, len(world.level.planes))
+    if len(world.planes) > 0 do mission.planes_stand(&world.level, world.planes, world.trains)
 
     // A mission without an objective never gates extraction.
     world.objective_complete = !mission_has_objective(&world.level)
     world.outcome = .PLAYING
     world.run_over = false
+    world.blown_up = false
     world.ride = {}
 }
 
 world_destroy :: proc(world: ^World) {
     actors.guards_destroy(world.guards)
     mission.trains_destroy(world.trains)
+    delete(world.planes)
     mission.destroy(&world.level)
-    world.guards, world.trains = nil, nil
+    world.guards, world.trains, world.planes = nil, nil, nil
 }
 
 // True when any guard overlaps the player. Being touched ends the mission

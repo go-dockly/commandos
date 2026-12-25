@@ -11,19 +11,21 @@ import "../geom"
 Outcome :: enum u8 {
     PLAYING,
     SUCCESS,
-    // A guard touched the player, or a train ran him over.
+    // A guard touched the player, a train ran him over, or a blast got him.
     FAILED,
 }
 
 // A retrieve-style objective: the player completes it by interacting while
 // within OBJECTIVE_INTERACT_RADIUS of (x, y). An empty id means the mission
-// has no objective and extraction is available from the start.
+// has no objective and extraction is available from the start. One of type
+// "destroy" is a plane's end instead (planes.odin).
 Objective :: struct {
     id: string,
     kind: string `json:"type"`,
     x: f32,
     y: f32,
     building: string,
+    plane: string, // of type "destroy"; empty: all of them
 }
 
 // Where the player extracts. The zone is a circle of the given radius; a zero
@@ -63,7 +65,10 @@ Mission :: struct {
     vehicles: []Vehicle_Def,
     tracks: []Track_Def,
     trains: []Train_Def,
+    // Parked planes (planes.odin).
+    planes: []Plane_Def,
     railway: Railway `json:"-"`,
+    hangar: Hangar `json:"-"`,
     traffic: Traffic `json:"-"`,
     // Filled by load from map_file, or by hand in tests.
     game_map: gamemap.Map `json:"-"`,
@@ -107,14 +112,20 @@ load :: proc(path: string) -> (Mission, bool) {
         destroy(&lvl)
         return {}, false
     }
+    if problem := hangar_load(&lvl, filepath.dir(path)); problem != "" {
+        fmt.eprintfln("mission: %s: %s", path, problem)
+        destroy(&lvl)
+        return {}, false
+    }
     return lvl, true
 }
 
-// Frees the map and the railway. Safe to call on a zero Mission. Does not free the guards
+// Frees the map, the railway and the planes. Safe to call on a zero Mission. Does not free the guards
 // slice: it may be a JSON allocation from load() or compound-literal data in
 // tests, and the two ownership paths are not distinguished yet.
 destroy :: proc(lvl: ^Mission) {
     railway_destroy(&lvl.railway)
+    hangar_destroy(&lvl.hangar)
     traffic_destroy(&lvl.traffic)
     gamemap.destroy(&lvl.game_map)
 }

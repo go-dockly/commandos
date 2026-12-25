@@ -92,7 +92,7 @@ Not there yet: points.
 
 Parked aircraft that can be blown up. `plane.odin` reads one from its model and says where its pieces are at any time after the blast, without a window, a clock or randomness; `planedraw/` draws it and the fire, for `render/` and `tools/plane`.
 
-A model holds the plane twice: under `whole` as it stands, under `broken` cut in pieces, which are shown from the moment the charge goes off, behind the flash. How they fly is baked, one clip of 9 s for each place a charge can lie, so a blast is always the same and a saved one is two numbers. After it they lie where the clip left them. As with vehicles the nodes' names say the rest (`charge_*`, `burst_*`, `fire_*`, `trail_*`, `solid_*`, `wreck_*`, clips `blast_*`; the list is at the top of `plane.odin`).
+A model holds the plane twice: under `whole` as it stands, under `broken` cut in pieces, which are shown from the moment the charge goes off, behind the flash. How they fly is baked, one clip of 9 s for each place a charge can lie, so a blast is always the same and a saved one is two numbers. After it they lie where the clip left them. As with vehicles the nodes' names say the rest (`charge_*`, `burst_*`, `fire_*`, `trail_*`, `solid_*`, `over_*`, `wreck_*`, clips `blast_*`; the list is at the top of `plane.odin`).
 
 A tank goes the same way. What only one of its spots gives off has that spot's name in it: `shot_*` where it is struck, a flash and pale dust and no fireball, `glow_*` in the holes, `flame_*` and `jet_*` out of its hatches, `smoke_*`, `trail_*` what its turret draws after it through the air, and `thud_*` the dust where that comes down (`planedraw/spots.odin`).
 
@@ -108,7 +108,7 @@ What happens (`game/sabotage.odin`):
 
 - `E` within `PLANT_REACH` of a wheel bay or the nose lays a charge there. It goes off after `FUSE`, 8 s, and cannot be taken back. One plane takes one.
 - Each burst kills who is within `DEADLY_REACH` (7.5 m) times its size, the player (`FAILED`) and guards alike, unless a wall stands between. The fuel goes up a moment after the charge, and reaches further.
-- A plane whose side is within `SPREAD_REACH` (7 m) times a burst's size catches fire, and goes up itself after 2.6 to 5.5 s, sooner the nearer it stands.
+- A plane whose side is within `SPREAD_REACH` (7 m) times a burst's size catches fire, and goes up itself after 2.6 to 5.5 s, sooner the nearer it stands. Its wings count, though men walk under them (`over_*`): of bombers parked wing tip to wing tip, a charge in the wheel bay on that side takes the next one along, one under the nose does not.
 - The bang is heard all over the airfield, and guards come to look: a second plane is easier, or harder, for it.
 - A plane blocks sight and movement, and guards walk round it. So do the big pieces of its wreck, where they lie; small ones are in nobody's way.
 

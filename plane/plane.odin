@@ -40,6 +40,8 @@ package plane
 //                            Scale: half its width, its height, half its length
 //                            along the node's z
 //   wreck_<spot>_1 ..        the same, of the wreck
+//   over_1, over_2 ..        the same, of what is over everybody's head, a wing: it
+//                            is in nobody's way, but catches fire. None need be
 
 import "core:fmt"
 import "core:math"
@@ -94,6 +96,7 @@ Model :: struct {
     broken: []bool, // a node each: under "broken"
     spots:  []Spot,
     solid:  []rail.Footprint,
+    over:   []rail.Footprint,
     fires:  []Fire,
     trails: []Fire,
 }
@@ -151,7 +154,7 @@ plane_make :: proc(m: glb.Model) -> (p: Model, err: string) {
     p.spots = spots[:]
     if len(p.spots) == 0 && err == "" do err = "nowhere to lay a charge (charge_<spot>)"
 
-    p.solid = boxes(m, at, "solid")
+    p.solid, p.over = boxes(m, at, "solid"), boxes(m, at, "over")
     places_of :: proc(m: glb.Model, name: string) -> []Fire {
         out := make([dynamic]Fire)
         for k := 1; ; k += 1 {
@@ -179,6 +182,7 @@ destroy :: proc(p: ^Model) {
     }
     delete(p.spots)
     delete(p.solid)
+    delete(p.over)
     delete(p.fires)
     delete(p.trails)
     delete(p.broken)

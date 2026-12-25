@@ -382,7 +382,7 @@ spot_trail :: proc(out: ^[dynamic]Puff, p: ^plane.Model, state: plane.State, j: 
         fade := 1 - 0.7 * born / j.lasts
         u := age / life
         drift := WIND * age + [3]f32{(r.y - 0.5) * 0.9 * age, 0.5 * age, (r.z - 0.5) * 0.9 * age}
-        if age < 0.55 do put(out, Puff{at = was + drift, size = j.size * (0.95 - 0.5 * age), turn = r.x * 6 + age * 3, colour = {1.18, 1.08 - 0.7 * age, 0.95 - age, fade * (1 - smooth(0.25, 0.55, age))}, look = .Flame, which = k})
+        if age < 0.55 do put(out, Puff{at = was + drift, size = j.size * (0.95 - 0.5 * age), turn = r.x * 6 + age * 3, heat = 0.78 - 0.9 * age, colour = {1, 1, 1, fade * (1 - smooth(0.25, 0.55, age))}, look = .Flame, which = k})
         grey := 0.20 + 0.22 * u
         put(out, Puff{
             at     = was + drift,

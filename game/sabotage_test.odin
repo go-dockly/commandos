@@ -226,3 +226,19 @@ fire_does_not_reach_far :: proc(t: ^testing.T) {
     run(&w, {}, FUSE + SPREAD_LATEST + 1)
     testing.expect(t, w.planes[0].blown && !w.planes[1].armed && !w.planes[1].blown)
 }
+
+// The same planes, but the second one's wing reaches out to 5.5 m, overhead.
+@(test)
+fire_takes_hold_of_a_wing :: proc(t: ^testing.T) {
+    w := field(t, {50, 47}, planes = 2, apart = 16)
+    defer world_destroy(&w)
+    over := make([]rail.Footprint, 1)
+    over[0] = {along = {0, 1}, half = {2, 5.5}, floor = 2, top = 3}
+    w.level.hangar.models[0].over = over
+    blocked, _ := mission.traffic_blocks(&w.level, {50, 62}, 0)
+    testing.expect(t, !blocked, "who walks under it is in nobody's way")
+    update(&w, {interact = true}, 1.0 / 60)
+    w.player.position = {5, 95}
+    run(&w, {}, FUSE + SPREAD_LATEST + 1)
+    testing.expect(t, w.planes[0].blown && w.planes[1].blown)
+}

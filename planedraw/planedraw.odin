@@ -38,12 +38,13 @@ Part :: struct {
 Effects :: struct {
     quad:  draw.Solid_Mesh,
     smoke: [LOOKS]draw.Solid_Texture, // billows, lit from above
-    flame: [LOOKS]draw.Solid_Texture, // burning fuel, bright between dark creases
+    flame: [LOOKS][HEATS]draw.Solid_Texture, // burning fuel from soot to white hot: hot in its folds, dark on its bulges
     glow:  draw.Solid_Texture, // a soft round light
     ring:  draw.Solid_Texture, // the blast running over the ground
     spots: Spot_Looks, // spots.odin
 }
 @(private) LOOKS :: 3
+@(private) HEATS :: 12
 
 machine_make :: proc(g: ^gpu.Device, s: ^draw.Solid, p: ^plane.Model) -> (out: Machine) {
     m := p.model
@@ -69,6 +70,7 @@ machine_destroy :: proc(m: ^Machine) {
 effects_make :: proc(g: ^gpu.Device, s: ^draw.Solid) -> (e: Effects) {
     N :: 256
     texels := make([][4]u8, N * N, context.temp_allocator)
+    bulge, edge := make([]f32, N * N, context.temp_allocator), make([]f32, N * N, context.temp_allocator)
     at :: proc(x, y: int) -> ([2]f32, f32) {
         p := ([2]f32{f32(x), f32(y)} + 0.5) / (N / 2) - 1
         return p, linalg.length(p)
@@ -88,14 +90,21 @@ effects_make :: proc(g: ^gpu.Device, s: ^draw.Solid) -> (e: Effects) {
         e.smoke[k] = draw.solid_texture(g, s, N, N, texels)
         for y in 0 ..< N do for x in 0 ..< N { // flame
             p, r := at(x, y)
-            q := p * 1.9 + off + 40
-            q += {swirl(q * 1.7 + 11), swirl(q * 1.7 + 83)} * 0.30
-            b := billows(q, 4, 0.50)
-            a := clamp((1 - r - (1 - b) * 0.55) * 3.6, 0, 1)
-            c := ember(clamp(b * 1.15 + 0.50 * (1 - r) - 0.42, 0, 1))
-            texels[y * N + x] = {byte(c.r), byte(c.g), byte(c.b), byte(a)}
+            q := p * 1.5 + off + 20
+            q += ([2]f32{cloud(q * 1.3 + 5, 3), cloud(q * 1.3 + 31, 3)} - 0.5) * 0.35
+            bulge[y * N + x] = bulges(q * 1.7)
+            edge[y * N + x] = 1.10 - r - (1 - cloud(q * 1.6 + 47, 5)) * 0.72
         }
-        e.flame[k] = draw.solid_texture(g, s, N, N, texels)
+        for &t, h in e.flame[k] {
+            heat := f32(h) / (HEATS - 1)
+            for y in 0 ..< N do for x in 0 ..< N {
+                p, r := at(x, y)
+                i := y * N + x
+                c := ember(heat * 1.22 + (0.60 - bulge[i]) * (0.55 + 1.15 * heat) - r * r * 0.24) * (0.95 - 0.07 * p.x - 0.10 * p.y)
+                texels[i] = {byte(c.r), byte(c.g), byte(c.b), byte(smooth(0, 0.16 + 0.16 * (1 - heat), edge[i]))}
+            }
+            t = draw.solid_texture(g, s, N, N, texels)
+        }
     }
     for y in 0 ..< N do for x in 0 ..< N {
         _, r := at(x, y)
@@ -122,7 +131,7 @@ effects_make :: proc(g: ^gpu.Device, s: ^draw.Solid) -> (e: Effects) {
 effects_destroy :: proc(e: ^Effects) {
     draw.solid_mesh_free(&e.quad)
     for &t in e.smoke do draw.solid_texture_free(&t)
-    for &t in e.flame do draw.solid_texture_free(&t)
+    for &hot in e.flame do for &t in hot do draw.solid_texture_free(&t)
     draw.solid_texture_free(&e.glow)
     draw.solid_texture_free(&e.ring)
     spot_looks_destroy(&e.spots)
@@ -137,6 +146,10 @@ plane_add :: proc(s: ^draw.Solid, m: ^Machine, p: ^plane.Model, state: plane.Sta
     // it goes on burning: the paint browns, then blackens
     burnt := smooth(1, 30, state.time) if state.blown else 0
     soot := linalg.lerp([3]f32{1, 1, 1}, [3]f32{0.66, 0.58, 0.46}, burnt) * flash_on(p, state)
+    // each burst lights it up, and what burns after it
+    if state.blown do for b in p.spots[state.spot].bursts do if t := state.time - b.after; !b.shot && t >= 0 {
+        soot += [3]f32{1.5, 0.95, 0.45} * b.size * math.exp(-t * 6) + [3]f32{0.30, 0.14, 0.03} * math.exp(-t * 0.9)
+    }
     for q in m.parts {
         if q.broken != state.blown do continue
         texture := &m.textures[q.image] if q.image >= 0 else nil
@@ -175,6 +188,7 @@ Puff :: struct {
     colour: [4]f32,
     look:   Look,
     which:  int, // of its look's pictures
+    heat:   f32, // of a flame: 1 white, 0 soot
     lean:   f32, // towards the camera, times its size
     tall:   f32, // that much higher than wide; 0: as high
     along:  [3]f32, // a lick's way
@@ -253,7 +267,7 @@ puffs_add :: proc(s: ^draw.Solid, e: ^Effects, puffs: []Puff, view_projection: d
         case .Puff:  texture = &e.spots.puff
         case .Lick:  texture = &e.spots.lick
         case .Smoke: texture = &e.smoke[q.which % LOOKS]
-        case .Flame: texture = &e.flame[q.which % LOOKS]
+        case .Flame: texture = &e.flame[q.which % LOOKS][clamp(int(q.heat * (HEATS - 1) + 0.5), 0, HEATS - 1)]
         }
         draw.solid_add(s, e.quad, view_projection, m, .Blend, draw.FLAT, q.colour, texture)
     }
@@ -270,7 +284,10 @@ blast :: proc(out: ^[dynamic]Puff, s: ^draw.Shapes, at: [3]f32, size, t, floor: 
 burst :: proc(out: ^[dynamic]Puff, s: ^draw.Shapes, at: [3]f32, size, t, floor: f32, seed: int) {
     if t < 0 || t > 12 do return
     scale := math.pow(size, 0.6)
-    if t < 0.14 do append(out, Puff{at = at + {0, 1, 0}, size = (5 + 70 * t) * scale, colour = {1.3, 1.24, 1.05, 1 - t / 0.14}, look = .Glow, lean = 1})
+    // the flash blinds: nobody sees the plane give way to its pieces
+    if t < 0.17 do for wide in ([2]f32{0.62, 1}) {
+        append(out, Puff{at = at + {0, 0.5, 0}, size = (10 + 60 * t) * scale * wide, colour = {1.0, 0.965, 0.87, min(1.9 * (1 - t / 0.17), 1)}, look = .Glow, lean = 1})
+    }
     // light on the ground and the smoke
     if t < 1.3 do append(out, Puff{at = at + {0, 1.5, 0}, size = 10 * scale, colour = {1.2, 0.66, 0.26, 0.34 * (1 - t / 1.3)}, look = .Glow, lean = 1})
 
@@ -296,7 +313,7 @@ burst :: proc(out: ^[dynamic]Puff, s: ^draw.Shapes, at: [3]f32, size, t, floor: 
         if a := 1 - smooth(0.50, 1.05, burnt); a > 0.01 {
             cool := smooth(0.15, 0.95, burnt)
             append(out, Puff{at = where_ + {0, 0.02, 0}, size = width, turn = spin + f32(k), look = .Flame, which = k, lean = 0.52,
-                colour = {1.18 - 0.38 * cool, 1.16 - 0.78 * cool, 1.05 - 0.85 * cool, a * smooth(0, 0.04, age)}})
+                heat = 0.80 - 0.60 * cool, colour = {1, 1, 1, a * smooth(0, 0.04, age)}})
         }
     }
     // dust: driven out along the ground, and hanging there
@@ -385,7 +402,7 @@ streamers :: proc(out: ^[dynamic]Puff, at: [3]f32, size, t, floor: f32, seed: in
             if u <= 0.10 || u >= burns do continue
             c := chance(seed, k * 40 + j + 5000)
             append(out, Puff{at = at + fly(v, u) + ([3]f32{c.x, c.y, c.z} - 0.5) * 0.25, size = (0.52 - 0.036 * f32(j)) * size * (1 - 0.35 * u / burns), turn = c.x * 6 + t * 3,
-                colour = {1.15, 1.05, 0.90, 0.95 * (1 - f32(j) / 11)}, look = .Flame, which = j + k, lean = 0.6})
+                heat = 0.74 - 0.045 * f32(j), colour = {1, 1, 1, 0.95 * (1 - f32(j) / 11)}, look = .Flame, which = j + k, lean = 0.6})
         }
         GAP :: f32(0.040)
         for j in 1 ..< int(burns / GAP) {
@@ -428,7 +445,7 @@ trails :: proc(out: ^[dynamic]Puff, p: ^plane.Model, state: plane.State, at: dra
             grey := 0.20 + 0.10 * age
             append(out, Puff{at = b + {(c.x - 0.5) * 0.2, 0.28 * age, (c.z - 0.5) * 0.2} + WIND * 0.6 * age, size = f.size * (0.34 + 0.16 * c.y + 0.36 * age), turn = c.y * 6,
                 colour = {grey, grey * 0.97, grey * 0.95, 0.40 * smooth(0, 0.12, age) * math.pow(1 - age / LIFE, 1.3)}, look = .Smoke, which = j, lean = 0.5})
-            if age < 0.30 && then.time < 1.3 do append(out, Puff{at = b, size = f.size * 0.36 * (1 - age / 0.45), turn = c.x * 6, colour = {1.15, 1.0, 0.85, 0.9 * (1 - then.time / 1.3)}, look = .Flame, which = j, lean = 0.55})
+            if age < 0.30 && then.time < 1.3 do append(out, Puff{at = b, size = f.size * 0.36 * (1 - age / 0.45), turn = c.x * 6, heat = 0.70 - age, colour = {1, 1, 1, 0.9 * (1 - then.time / 1.3)}, look = .Flame, which = j, lean = 0.55})
         }
         was, now = now, was
     }
@@ -457,7 +474,8 @@ fire :: proc(out: ^[dynamic]Puff, at: [3]f32, size, t: f32, seed: int, lasts: f3
             size   = size * (0.62 + 0.40 * r.y) * (1 - 0.72 * u) * (0.4 + 0.6 * now),
             turn   = (r.y - 0.5) * 1.0,
             tall   = 1.35 + 0.9 * u,
-            colour = {1.16 - 0.22 * cool, 1.00 - 0.58 * cool, 0.80 - 0.62 * cool, 0.80 * (1 - u * u) * smooth(0, 0.10, age)},
+            heat   = 0.78 - 0.08 * u - 0.34 * cool,
+            colour = {1, 1, 1, 0.90 * (1 - u * u) * smooth(0, 0.10, age)},
             look = .Flame, which = k, lean = 0.9,
         })
     }
@@ -539,11 +557,38 @@ billows :: proc(p: [2]f32, octaves := 5, finer := f32(0.62)) -> (b: f32) {
     return min(1.35 * b / all, 1)
 }
 
-// The colour of burning fuel, from its dark creases to its white heart.
+// Lumps on lumps, 0 to 1.
 @(private)
-ember :: proc(u: f32) -> [3]f32 {
-    C := [?][3]f32{{0.42, 0.07, 0.02}, {0.86, 0.24, 0.05}, {1.00, 0.50, 0.11}, {1.00, 0.78, 0.32}, {1.00, 0.97, 0.80}}
-    x := u * f32(len(C) - 1)
-    i := min(int(x), len(C) - 2)
-    return linalg.lerp(C[i], C[i + 1], x - f32(i))
+cloud :: proc(p: [2]f32, octaves: int) -> f32 {
+    v, sum, a, at := f32(0), f32(0), f32(1), p
+    for _ in 0 ..< octaves {
+        v += a * lumps(at)
+        sum += a
+        a, at = a * 0.52, at * 2.03 + 7.7
+    }
+    return v / sum
+}
+
+// 1 along ridges that wind between round hollows.
+@(private)
+bulges :: proc(p: [2]f32) -> f32 {
+    v, sum, a, at := f32(0), f32(0), f32(1), p
+    for _ in 0 ..< 5 {
+        v += a * (1 - abs(2 * lumps(at) - 1))
+        sum += a
+        a, at = a * 0.55, at * 2.07 + 3.1
+    }
+    return v / sum
+}
+
+// The colour of burning fuel by its heat: 0 soot, 1 nearly white.
+@(private)
+ember :: proc(heat: f32) -> [3]f32 {
+    C := [?][4]f32{ // heat, red, green, blue
+        {0.00, 0.050, 0.043, 0.040}, {0.16, 0.110, 0.068, 0.054}, {0.30, 0.330, 0.085, 0.040}, {0.46, 0.780, 0.230, 0.045},
+        {0.64, 1.000, 0.500, 0.095}, {0.82, 1.000, 0.780, 0.270}, {1.00, 1.000, 0.930, 0.560}, {1.20, 1.000, 0.985, 0.860},
+    }
+    if heat <= 0 do return C[0].yzw
+    for k in 1 ..< len(C) do if heat <= C[k].x do return linalg.lerp(C[k - 1], C[k], (heat - C[k - 1].x) / (C[k].x - C[k - 1].x)).yzw
+    return C[len(C) - 1].yzw
 }

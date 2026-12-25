@@ -13,8 +13,8 @@
     { "id": "gate", "facing": 180, "speed": 2.6, "pauseDuration": 2, "patrol": [ { "x": 110, "y": 66 } ] }
   ],
   "planes": [
-    { "id": "first", "model": "../../../models/plane/he111_a1_lt.gltf", "x": 40, "y": 44, "facing": 90 },
-    { "id": "second", "model": "../../../models/plane/he111_g1_bn.gltf", "x": 67, "y": 44, "facing": 90 },
-    { "id": "third", "model": "../../../models/plane/he111_6n_nk.gltf", "x": 94, "y": 44, "facing": 90 }
+    { "id": "first", "model": "../../../models/plane/he111_a1_lt.gltf", "x": 43, "y": 44, "facing": 90 },
+    { "id": "second", "model": "../../../models/plane/he111_g1_bn.gltf", "x": 67.5, "y": 44, "facing": 90 },
+    { "id": "third", "model": "../../../models/plane/he111_6n_nk.gltf", "x": 92, "y": 44, "facing": 90 }
   ]
 }

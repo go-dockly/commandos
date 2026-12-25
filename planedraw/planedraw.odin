@@ -41,6 +41,7 @@ Effects :: struct {
     flame: [LOOKS]draw.Solid_Texture, // burning fuel, bright between dark creases
     glow:  draw.Solid_Texture, // a soft round light
     ring:  draw.Solid_Texture, // the blast running over the ground
+    spots: Spot_Looks, // spots.odin
 }
 @(private) LOOKS :: 3
 
@@ -108,6 +109,7 @@ effects_make :: proc(g: ^gpu.Device, s: ^draw.Solid) -> (e: Effects) {
         texels[y * N + x] = {255, 255, 255, byte(band * (0.75 + 0.5 * lumps(p * 6 + 20)))}
     }
     e.ring = draw.solid_texture(g, s, N, N, texels)
+    e.spots = spot_looks_make(g, s)
     v: [4]draw.Solid_Vertex
     for &c, i in v {
         q := [2]f32{f32(i & 1) * 2 - 1, f32(i >> 1) * 2 - 1}
@@ -123,6 +125,7 @@ effects_destroy :: proc(e: ^Effects) {
     for &t in e.flame do draw.solid_texture_free(&t)
     draw.solid_texture_free(&e.glow)
     draw.solid_texture_free(&e.ring)
+    spot_looks_destroy(&e.spots)
     e^ = {}
 }
 
@@ -133,7 +136,7 @@ plane_add :: proc(s: ^draw.Solid, m: ^Machine, p: ^plane.Model, state: plane.Sta
     plane.places(p, state, at, places)
     // it goes on burning: the paint browns, then blackens
     burnt := smooth(1, 30, state.time) if state.blown else 0
-    soot := linalg.lerp([3]f32{1, 1, 1}, [3]f32{0.66, 0.58, 0.46}, burnt)
+    soot := linalg.lerp([3]f32{1, 1, 1}, [3]f32{0.66, 0.58, 0.46}, burnt) * flash_on(p, state)
     for q in m.parts {
         if q.broken != state.blown do continue
         texture := &m.textures[q.image] if q.image >= 0 else nil
@@ -159,9 +162,11 @@ FIRE_LASTS :: f32(70) // seconds until it only smoulders
 
 @(private)
 Look :: enum {
+    Puff,
     Smoke,
     Flame,
     Glow,
+    Lick, // turned the way it points
 }
 
 @(private)
@@ -174,6 +179,9 @@ Puff :: struct {
     which:  int, // of its look's pictures
     lean:   f32, // towards the camera, times its size
     tall:   f32, // that much higher than wide; 0: as high
+    along:  [3]f32, // a lick's way
+    long:   f32, // and how many times longer than wide it is
+    front:  f32, // drawn as if so much nearer
     far:    f32, // along the view, for the order
 }
 
@@ -191,14 +199,14 @@ effects_add :: proc(s: ^draw.Solid, e: ^Effects, p: ^plane.Model, state: plane.S
     }
     floor := at[3].y
     spot := p.spots[state.spot]
-    puffs := make([dynamic]Puff, context.temp_allocator)
+    puffs, lights := make([dynamic]Puff, context.temp_allocator), make([dynamic]Puff, context.temp_allocator)
 
     if !state.blown { // caught fire from the plane beside it
         q := (at * [4]f32{spot.at.x, spot.at.y + 0.35, spot.at.z, 1}).xyz
         fire(&puffs, q, 0.30 + 0.50 * smooth(0, 3.5, state.lit), state.lit, seed * 100 + 90, FIRE_LASTS)
     } else {
         t := state.time
-        for b, i in spot.bursts do if t > b.after {
+        for b, i in spot.bursts do if !b.shot && t > b.after {
             q := (at * [4]f32{b.at.x, 0, b.at.z, 1}).xyz
             u := t - b.after
             // the ground is black under it
@@ -209,7 +217,7 @@ effects_add :: proc(s: ^draw.Solid, e: ^Effects, p: ^plane.Model, state: plane.S
             // the blast runs out over it
             if b.size > 0.7 && u < 0.55 do flat(s, e, view_projection, {q.x, floor + 0.12, q.z}, (1.5 + 30 * u) * math.pow(b.size, 0.4), f32(seed), {1, 0.98, 0.92, 0.50 * (1 - u / 0.55)}, &e.ring)
         }
-        for b, i in spot.bursts {
+        for b, i in spot.bursts do if !b.shot {
             q := (at * [4]f32{b.at.x, b.at.y, b.at.z, 1}).xyz
             burst(&puffs, s, q, b.size, t - b.after, floor, seed * 100 + i)
             shards(s, q, b.size, t - b.after, floor, seed * 100 + i)
@@ -219,22 +227,31 @@ effects_add :: proc(s: ^draw.Solid, e: ^Effects, p: ^plane.Model, state: plane.S
         plane.places(p, state, at, places)
         for f, i in p.fires do fire(&puffs, places[f.node][3].xyz, f.size, t - 0.35, seed * 100 + 50 + i, FIRE_LASTS)
         trails(&puffs, p, state, at, seed)
+        spot_add(&puffs, &lights, p, state, places, at, floor, seed)
     }
+    for l, i in lights do flat(s, e, view_projection, {l.at.x, floor + 0.075 + 0.002 * f32(i), l.at.z}, l.size, 0, l.colour, &e.glow)
 
     for &q in puffs {
-        q.far = linalg.dot(q.at, away)
+        q.far = linalg.dot(q.at, away) - q.front
         // so that the ground does not cut it: in the game's straight view that
         // moves it nowhere else
         q.at -= away * q.size * q.lean
     }
     slice.sort_by(puffs[:], proc(a, b: Puff) -> bool {return a.far > b.far})
     for q in puffs {
-        sn, cs := math.sincos(q.turn)
-        x, y := (right * cs + up * sn) * q.size, (up * cs - right * sn) * q.size * (q.tall if q.tall > 0 else 1)
+        turn, tall := q.turn, q.tall if q.tall > 0 else 1
+        if q.look == .Lick { // seen from the side as far as it can be: never shorter than wide
+            seen := [2]f32{linalg.dot(q.along, right), linalg.dot(q.along, up)}
+            turn, tall = math.atan2(-seen.x, seen.y), max(q.long * min(linalg.length(seen), 1), 1)
+        }
+        sn, cs := math.sincos(turn)
+        x, y := (right * cs + up * sn) * q.size, (up * cs - right * sn) * q.size * tall
         z := -away
         m := draw.Mat4{x.x, y.x, z.x, q.at.x, x.y, y.y, z.y, q.at.y, x.z, y.z, z.z, q.at.z, 0, 0, 0, 1}
         texture := &e.glow
         #partial switch q.look {
+        case .Puff:  texture = &e.spots.puff
+        case .Lick:  texture = &e.spots.lick
         case .Smoke: texture = &e.smoke[q.which % LOOKS]
         case .Flame: texture = &e.flame[q.which % LOOKS]
         }

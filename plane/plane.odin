@@ -16,6 +16,26 @@ package plane
 //   fire_1, fire_2 ..        empty, under the piece that burns; scale x: how big
 //   trail_1, trail_2 ..      empty, under a piece that smokes as it flies; scale
 //                            x: how big. None need be there
+//   fire_<spot>_1 ..         as fire_1, of one spot; y: seconds after the first
+//                            burst when it catches
+//   shot_<spot>_1 ..         a burst too, but a shot that strikes: a white flash,
+//                            pale dust and sparks, thrown along the node's y.
+//                            Scale as a burst's: it kills no further than that
+//   glow_<spot>_1 ..         empty in the hole it leaves: the fire within shines
+//                            out of it. Scale as a jet's
+//   flame_<spot>_1 ..        empty in an opening: a tall ragged flame, white hot,
+//                            that comes out along y and turns upwards. Scale as a
+//                            jet's, 1 is 3.5 m high
+//   smoke_<spot>_1 ..        empty: thick pale smoke, of powder and of what
+//                            smoulders. Scale as a jet's
+//   jet_<spot>_1 ..          empty in an opening (a hatch): burning powder shoots
+//                            out of it along the node's y. Scale is no size but
+//                            x: how big, 1 a hatch; y: seconds after the first
+//                            burst; z: for how many
+//   trail_<spot>_1 ..        empty, under a piece that flies: the smoke and fire
+//                            it draws after it. Scale as a jet's
+//   thud_<spot>_1 ..         empty on the ground where something heavy comes
+//                            down: dust. Scale as a burst's
 //   solid_1, solid_2 ..      empty: a box on the ground that is in the way.
 //                            Scale: half its width, its height, half its length
 //                            along the node's z
@@ -24,6 +44,7 @@ package plane
 import "core:fmt"
 import "core:math"
 import "core:math/linalg"
+import "core:slice"
 import "core:strings"
 
 import "../rail"
@@ -36,6 +57,8 @@ Burst :: struct {
     at:    [3]f32, // in the model
     size:  f32,
     after: f32, // seconds
+    way:   [3]f32, // the node's y
+    shot:  bool, // something struck it: no fireball
 }
 
 Fire :: struct {
@@ -43,11 +66,26 @@ Fire :: struct {
     size: f32,
 }
 
+// What a node gives off for a while.
+Jet :: struct {
+    node:  int,
+    size:  f32,
+    after: f32, // seconds
+    lasts: f32,
+}
+
 Spot :: struct {
     name:   string, // a node's, without its "charge_"
     at:     [3]f32,
     clip:   int,
     bursts: []Burst, // in the order they come
+    thuds:  []Burst, // to look at: they kill nobody
+    fires:  []Jet, // these last
+    jets:   []Jet,
+    flames: []Jet,
+    smokes: []Jet,
+    glows:  []Jet,
+    trails: []Jet,
     wreck:  []rail.Footprint, // in the model: x and z
 }
 
@@ -94,17 +132,21 @@ plane_make :: proc(m: glb.Model) -> (p: Model, err: string) {
     for n, i in m.nodes do if strings.has_prefix(n.name, "charge_") {
         s := Spot{name = n.name[len("charge_"):], at = at[i][3].xyz}
         s.clip = glb.find_clip(m, fmt.tprintf("blast_%s", s.name))
-        bursts := make([dynamic]Burst)
-        for k := 1; ; k += 1 {
-            b := glb.find(m, fmt.tprintf("burst_%s_%d", s.name, k))
-            if b < 0 do break
-            append(&bursts, Burst{at[b][3].xyz, m.nodes[b].pose.scale.x, m.nodes[b].pose.scale.y})
+        all, shots := bursts(m, at, "burst", s.name), bursts(m, at, "shot", s.name)
+        for b in shots {
+            b := b
+            b.shot = true
+            append(&all, b)
         }
-        s.bursts = bursts[:]
+        delete(shots)
+        slice.sort_by(all[:], proc(a, b: Burst) -> bool {return a.after < b.after})
+        s.bursts, s.thuds = all[:], bursts(m, at, "thud", s.name)[:]
+        s.flames, s.smokes, s.glows = jets(m, "flame", s.name), jets(m, "smoke", s.name), jets(m, "glow", s.name)
+        s.fires, s.jets, s.trails = jets(m, "fire", s.name), jets(m, "jet", s.name), jets(m, "trail", s.name)
         s.wreck = boxes(m, at, fmt.tprintf("wreck_%s", s.name))
         append(&spots, s)
         if s.clip < 0 && err == "" do err = fmt.tprintf("charge_%s without a clip blast_%s", s.name, s.name)
-        if len(s.bursts) == 0 && err == "" do err = fmt.tprintf("charge_%s without a burst_%s_1", s.name, s.name)
+        if len(s.bursts) == 0 && err == "" do err = fmt.tprintf("charge_%s without a burst_%s_1 or shot_%s_1", s.name, s.name, s.name)
     }
     p.spots = spots[:]
     if len(p.spots) == 0 && err == "" do err = "nowhere to lay a charge (charge_<spot>)"
@@ -126,6 +168,13 @@ plane_make :: proc(m: glb.Model) -> (p: Model, err: string) {
 destroy :: proc(p: ^Model) {
     for s in p.spots {
         delete(s.bursts)
+        delete(s.thuds)
+        delete(s.fires)
+        delete(s.jets)
+        delete(s.flames)
+        delete(s.smokes)
+        delete(s.glows)
+        delete(s.trails)
         delete(s.wreck)
     }
     delete(p.spots)
@@ -135,6 +184,34 @@ destroy :: proc(p: ^Model) {
     delete(p.broken)
     glb.destroy(&p.model)
     p^ = {}
+}
+
+// A node's y, though its scale there is a time and may be 0.
+way_of :: proc(place: Mat4) -> [3]f32 {
+    return linalg.normalize0(linalg.cross(place[2].xyz, place[0].xyz))
+}
+
+@(private)
+bursts :: proc(m: glb.Model, at: []Mat4, what, spot: string) -> [dynamic]Burst {
+    out := make([dynamic]Burst)
+    for k := 1; ; k += 1 {
+        i := glb.find(m, fmt.tprintf("%s_%s_%d", what, spot, k))
+        if i < 0 do break
+        append(&out, Burst{at = at[i][3].xyz, size = m.nodes[i].pose.scale.x, after = m.nodes[i].pose.scale.y, way = way_of(at[i])})
+    }
+    return out
+}
+
+@(private)
+jets :: proc(m: glb.Model, what, spot: string) -> []Jet {
+    out := make([dynamic]Jet)
+    for k := 1; ; k += 1 {
+        i := glb.find(m, fmt.tprintf("%s_%s_%d", what, spot, k))
+        if i < 0 do break
+        s := m.nodes[i].pose.scale
+        append(&out, Jet{i, s.x, s.y, s.z})
+    }
+    return out[:]
 }
 
 @(private)
@@ -187,4 +264,15 @@ places :: proc(p: ^Model, s: State, at: Mat4, out: []Mat4) {
     if s.blown do glb.clip_pose(m.clips[p.spots[s.spot].clip], s.time, poses)
     glb.places(m, poses, out)
     for &o in out do o = at * o
+}
+
+// Where one node was `time` seconds after the blast, in the world: for what it
+// left behind it on its way. poses: as many as there are nodes, to work in.
+place_then :: proc(p: ^Model, spot, node: int, time: f32, at: Mat4, poses: []glb.Pose) -> Mat4 {
+    m := p.model
+    for n, i in m.nodes do poses[i] = n.pose
+    glb.clip_pose(m.clips[p.spots[spot].clip], time, poses)
+    out := glb.pose_matrix(poses[node])
+    for up, steps := m.nodes[node].parent, 0; up >= 0 && steps < len(m.nodes); up, steps = m.nodes[up].parent, steps + 1 do out = glb.pose_matrix(poses[up]) * out
+    return at * out
 }

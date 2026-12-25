@@ -94,6 +94,8 @@ Parked aircraft that can be blown up. `plane.odin` reads one from its model and 
 
 A model holds the plane twice: under `whole` as it stands, under `broken` cut in pieces, which are shown from the moment the charge goes off, behind the flash. How they fly is baked, one clip of 9 s for each place a charge can lie, so a blast is always the same and a saved one is two numbers. After it they lie where the clip left them. As with vehicles the nodes' names say the rest (`charge_*`, `burst_*`, `fire_*`, `trail_*`, `solid_*`, `wreck_*`, clips `blast_*`; the list is at the top of `plane.odin`).
 
+A tank goes the same way. What only one of its spots gives off has that spot's name in it: `shot_*` where it is struck, a flash and pale dust and no fireball, `glow_*` in the holes, `flame_*` and `jet_*` out of its hatches, `smoke_*`, `trail_*` what its turret draws after it through the air, and `thud_*` the dust where that comes down (`planedraw/spots.odin`).
+
 The mission places them (`mission/planes.odin`), in map metres: `"planes": [{ "id", "model", "x", "y", "facing" }]`, facing in degrees like a guard's post. An objective of `"type": "destroy"` is done when the plane it names in `"plane"` is gone, or all of them if it names none.
 
 ```
@@ -128,7 +130,7 @@ Not there yet: pieces do not hit houses or people, and nobody notices a charge.
 | trains_test.odin | Trains out of a mission file: on the ground, halting, going on, starting again with the mission; every way a train can be wrong, refused for its own reason |
 | traffic_test.odin | Trains among people: stopped by one, leaving one that stopped right beside, run over or just beside it, hidden behind it; a guard waiting, lured, stopping at its side, walking round, planning anew; footsteps drowned; a body under it; the restart; bridges |
 | ride_test.odin | The player in a wagon: from stop to stop, out on either side or where there is room; only through an open door, and on its last moment; seen climbing in and dragged out, passed by a calm guard, safe behind shut doors; what is heard; the documents first, the way out aboard |
-| plane_test.odin | A plane read from its model, and what is none; its nose where it faces; the pieces where it stood at first, lying still at the end, and the wreck's boxes with them |
+| plane_test.odin | A plane read from its model, and what is none; what each spot gives off, and where a flying piece was; its nose where it faces; the pieces where it stood at first, lying still at the end, and the wreck's boxes with them |
 | sabotage_test.odin | Planes among people: in the way, walked round; a charge laid in reach, once; the fuse; who is killed by which burst, and sheltered by a wall; the noise; the wreck in the way where it lies; the player too near; the restart; fire going over to the plane beside it, and not further; one or all to destroy; every way a plane can be wrong |
 | bodies_test.odin | A dead guard found, shouted about, once; hidden by walls and low crates; the player first, a noise after; out of reach; guards returning to their posts |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |

@@ -6,6 +6,8 @@ import "core:math"
 import "core:math/linalg"
 import "core:testing"
 
+import "../../owgpu/glb"
+
 PATH :: #directory + "../testmap/plane.gltf"
 
 @(private = "file")
@@ -24,6 +26,15 @@ its_nodes_say_what_it_is :: proc(t: ^testing.T) {
     testing.expect(t, len(left.bursts) == 2 && left.bursts[1].size == 1.6 && left.bursts[1].after == 0.5)
     testing.expect(t, len(p.solid) == 1 && p.solid[0].half == {5, 1} && p.solid[0].top == 3)
     testing.expect(t, len(left.wreck) == 2 && len(p.fires) == 1)
+    testing.expect(t, len(left.fires) == 1 && len(left.jets) == 1 && len(left.trails) == 1 && len(left.thuds) == 1)
+    testing.expect(t, left.jets[0].size == 1.2 && left.jets[0].after == 0.3 && left.jets[0].lasts == 2)
+    testing.expect(t, near(left.thuds[0].at, {8, 0, 2.5}) && left.thuds[0].after == 2)
+    nose := p.spots[1]
+    testing.expect(t, len(nose.fires) + len(nose.jets) + len(nose.trails) + len(nose.thuds) == 0, "each spot has its own")
+    testing.expect(t, len(nose.flames) == 1 && len(nose.smokes) == 1 && len(nose.glows) == 1 && nose.flames[0].lasts == 20)
+    testing.expect(t, len(nose.bursts) == 2 && len(left.flames) == 0)
+    for b in nose.bursts do testing.expect(t, b.shot == (b.size == 0.2))
+    for b in nose.bursts do if b.shot do testing.expect(t, near(b.way, {1, 0, 0}), "its way, though it strikes at 0 seconds")
     broken := 0
     for q in p.model.parts do if p.broken[q.node] do broken += 1
     testing.expect_value(t, broken, 2)
@@ -71,4 +82,19 @@ the_pieces_start_where_it_stood_and_lie_still :: proc(t: ^testing.T) {
     // what is in the way is where it lies
     f := box_on_map(at, p.spots[0].wreck[1])
     testing.expectf(t, near({f.centre.x, f.centre.y, 0}, {lies.x, lies.y, 0}), "%v", f)
+}
+
+@(test)
+where_a_piece_was :: proc(t: ^testing.T) {
+    p, _ := load(PATH)
+    defer destroy(&p)
+    at := place(20, 30, 0, 90)
+    out := make([]Mat4, len(p.model.nodes), context.temp_allocator)
+    poses := make([]glb.Pose, len(p.model.nodes), context.temp_allocator)
+    node := p.spots[0].trails[0].node // under a piece that moves
+    for time in ([]f32{0, 0.4, 1, 5}) {
+        places(&p, {blown = true, spot = 0, time = time}, at, out)
+        testing.expect(t, near(place_then(&p, 0, node, time, at, poses)[3].xyz, out[node][3].xyz))
+    }
+    testing.expect(t, !near(place_then(&p, 0, node, 0, at, poses)[3].xyz, out[node][3].xyz), "it did move")
 }

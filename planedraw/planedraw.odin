@@ -154,7 +154,8 @@ plane_add :: proc(s: ^draw.Solid, m: ^Machine, p: ^plane.Model, state: plane.Sta
         if q.broken != state.blown do continue
         texture := &m.textures[q.image] if q.image >= 0 else nil
         kind := draw.Solid_Kind.Blend if q.colour.a < 1 else .Two_Sided
-        draw.solid_add(s, q.mesh, view_projection, places[q.node], kind, light, q.colour * {soot.r, soot.g, soot.b, 1}, texture)
+        tint := fire_near(p, state, places, q.node, soot)
+        draw.solid_add(s, q.mesh, view_projection, places[q.node], kind, light, q.colour * {tint.r, tint.g, tint.b, 1}, texture)
     }
 }
 

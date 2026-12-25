@@ -101,6 +101,7 @@ The mission places them (`mission/planes.odin`), in map metres: `"planes": [{ "i
 ```
 ./commandos mission/airfield/mission.json    # three bombers on an apron, four guards
 ./commandos mission/airfield/fighters.json   # four fighters in two pairs, close enough for one to set off the other
+./commandos mission/airfield/ju52.json       # three transports: the right charge takes two, the third needs its own
 odin run tools/plane                         # one to blow up: 1 2 3, SPACE, B
 ```
 
@@ -108,7 +109,7 @@ What happens (`game/sabotage.odin`):
 
 - `E` within `PLANT_REACH` of a wheel bay or the nose lays a charge there. It goes off after `FUSE`, 8 s, and cannot be taken back. One plane takes one.
 - Each burst kills who is within `DEADLY_REACH` (7.5 m) times its size, the player (`FAILED`) and guards alike, unless a wall stands between. The fuel goes up a moment after the charge, and reaches further.
-- A plane whose side is within `SPREAD_REACH` (7 m) times a burst's size catches fire, and goes up itself after 2.6 to 5.5 s, sooner the nearer it stands. Its wings count, though men walk under them (`over_*`): of bombers parked wing tip to wing tip, a charge in the wheel bay on that side takes the next one along, one under the nose does not.
+- A plane whose side is within `SPREAD_REACH` (7 m) times a burst's size catches fire, and goes up itself after 2.6 to 5.5 s, sooner the nearer it stands; a wall between keeps it off. Its wings count, though men walk under them (`over_*`): of bombers parked wing tip to wing tip, a charge in the wheel bay on that side takes the next one along, one under the nose does not.
 - The bang is heard all over the airfield, and guards come to look: a second plane is easier, or harder, for it.
 - A plane blocks sight and movement, and guards walk round it. So do the big pieces of its wreck, where they lie; small ones are in nobody's way.
 

@@ -104,11 +104,14 @@ frame :: proc(
     w, h: u32,
     size: [2]f32,
     scale: f32,
-    view_projection: draw.Mat4,
+    steady: draw.Mat4, // projection times view, before blasts shake it
     state: game.World,
     debug_path: nav.Path,
 ) {
     draw.depth_ensure(r.g, &r.depth, w, h)
+    thrown: [2]f32
+    for p, k in state.planes do thrown += planedraw.shake(state.level.hangar.of[k], p)
+    view_projection := planedraw.moved(steady, thrown)
     sky := RAYWHITE
     pass := wgpu.CommandEncoderBeginRenderPass(enc, &{
         label = "scene",

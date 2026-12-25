@@ -242,3 +242,13 @@ fire_takes_hold_of_a_wing :: proc(t: ^testing.T) {
     run(&w, {}, FUSE + SPREAD_LATEST + 1)
     testing.expect(t, w.planes[0].blown && w.planes[1].blown)
 }
+
+@(test)
+a_wall_keeps_the_fire_off :: proc(t: ^testing.T) {
+    w := field(t, {50, 47}, planes = 2, apart = 9, buildings = {{35, 54, 30, 1}})
+    defer world_destroy(&w)
+    update(&w, {interact = true}, 1.0 / 60)
+    w.player.position = {5, 95}
+    run(&w, {}, FUSE + SPREAD_LATEST + 1)
+    testing.expect(t, w.planes[0].blown && !w.planes[1].armed && !w.planes[1].blown)
+}

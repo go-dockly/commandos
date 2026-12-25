@@ -92,7 +92,12 @@ spread :: proc(world: ^World, from: int, at: [3]f32, reach: f32) {
     for &s, i in world.planes {
         if i == from || s.blown || s.lit > 0 do continue
         off := max(f32)
-        for part in ([][]rail.Footprint{lvl.hangar.of[i].solid, lvl.hangar.of[i].over}) do for f in part do off = min(off, rail.footprint_off(plane.box_on_map(lvl.hangar.at[i], f), at.xy))
+        for part in ([][]rail.Footprint{lvl.hangar.of[i].solid, lvl.hangar.of[i].over}) do for f in part {
+            b := plane.box_on_map(lvl.hangar.at[i], f)
+            d := rail.footprint_off(b, at.xy)
+            // a wall between keeps the fire off
+            if d < min(off, reach) && gamemap.can_see(&lvl.game_map, at, {b.centre.x, b.centre.y, (max(b.floor, 0) + b.top) / 2}) do off = d
+        }
         if off >= reach do continue
         burns := SPREAD_SOONEST + (SPREAD_LATEST - SPREAD_SOONEST) * max(off, 0) / reach
         if !s.armed {

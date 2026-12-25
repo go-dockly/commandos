@@ -100,7 +100,7 @@ main :: proc() {
         }
 
         if f, begun := window.frame_begin(); begun {
-            vp := camera.view_projection(look, f32(f.w) / f32(f.h))
+            vp := planedraw.moved(camera.view_projection(look, f32(f.w) / f32(f.h)), planedraw.shake(&model, state))
             draw.depth_ensure(g, &depth, f.w, f.h)
             pass := wgpu.CommandEncoderBeginRenderPass(f.enc, &{
                 label = "plane", colorAttachmentCount = 1,

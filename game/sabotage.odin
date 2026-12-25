@@ -4,6 +4,7 @@ package game
 // and some seconds later it goes off. It bursts more than once, as the fuel
 // goes after the charge. Whoever is near dies, the player too, unless a wall is
 // between; everybody hears it. The wreck is in the way where it came to lie.
+// A plane close beside one that bursts catches fire, and goes up in its turn.
 
 import "core:math/linalg"
 
@@ -11,11 +12,17 @@ import "../actors"
 import "../gamemap"
 import "../mission"
 import "../plane"
+import "../rail"
 
 PLANT_REACH :: f32(2.2) // from him to the spot, metres
 FUSE :: f32(8) // seconds
 // A burst of size 1 kills this near.
 DEADLY_REACH :: f32(7.5)
+// A burst of size 1 sets a plane alight whose side is this near, and so long it
+// burns before it goes up: less the nearer it is.
+SPREAD_REACH :: f32(7)
+SPREAD_SOONEST :: f32(2.6)
+SPREAD_LATEST :: f32(5.5)
 BLAST_NOISE_RADIUS :: f32(150)
 BLAST_NOISE_INTENSITY :: f32(6) // over any train
 @(private = "file") CHEST :: f32(1.1)
@@ -39,7 +46,7 @@ sabotage_hint :: proc(world: ^World) -> string {
 // Seconds until the next charge goes off; ok is false if none is laid.
 sabotage_fuse :: proc(world: ^World) -> (left: f32, ok: bool) {
     left = max(f32)
-    for s in world.planes do if s.armed && !s.blown do left, ok = min(left, s.time), true
+    for s in world.planes do if s.armed && !s.blown && s.lit == 0 do left, ok = min(left, s.time), true
     return
 }
 
@@ -55,6 +62,7 @@ sabotage_update :: proc(world: ^World, dt: f32) -> (alive: bool) {
             s.time += dt
         case s.armed:
             s.time -= dt
+            if s.lit > 0 do s.lit += dt
             if s.time > 0 do continue
             s.blown, s.time = true, -s.time
             went_up = true
@@ -64,6 +72,7 @@ sabotage_update :: proc(world: ^World, dt: f32) -> (alive: bool) {
         for b in lvl.hangar.of[i].spots[s.spot].bursts do if b.after > since && b.after <= s.time {
             at := plane.on_map(lvl.hangar.at[i], b.at)
             blast(world, at, DEADLY_REACH * b.size)
+            spread(world, i, at, SPREAD_REACH * b.size)
             make_noise(world, {position = {at.x, at.y}, radius = BLAST_NOISE_RADIUS, intensity = BLAST_NOISE_INTENSITY})
         }
     }
@@ -73,6 +82,26 @@ sabotage_update :: proc(world: ^World, dt: f32) -> (alive: bool) {
         if lvl.objective.kind == mission.DESTROY && planes_gone(world) do world.objective_complete = true
     }
     return !world.blown_up
+}
+
+// Sets the planes beside one that burst alight, at the charge's place that is
+// nearest. A charge that lies there already goes off no later for it.
+@(private = "file")
+spread :: proc(world: ^World, from: int, at: [3]f32, reach: f32) {
+    lvl := &world.level
+    for &s, i in world.planes {
+        if i == from || s.blown || s.lit > 0 do continue
+        off := max(f32)
+        for f in lvl.hangar.of[i].solid do off = min(off, rail.footprint_off(plane.box_on_map(lvl.hangar.at[i], f), at.xy))
+        if off >= reach do continue
+        burns := SPREAD_SOONEST + (SPREAD_LATEST - SPREAD_SOONEST) * max(off, 0) / reach
+        if !s.armed {
+            best := max(f32)
+            for c, k in lvl.hangar.of[i].spots do if d := linalg.length(plane.on_map(lvl.hangar.at[i], c.at).xy - at.xy); d < best do best, s.spot = d, k
+            s.time = burns
+        }
+        s.armed, s.lit, s.time = true, 0.001, min(s.time, burns)
+    }
 }
 
 // Whether what the objective names is blown up.

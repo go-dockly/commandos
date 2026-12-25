@@ -200,7 +200,7 @@ render_charges :: proc(s: ^draw.Shapes, world: game.World) {
             q := plane.on_map(at, c.at)
             if !p.armed {
                 draw.shape_sphere(s, {q.x, q.z, q.y}, 0.16, GOLD)
-            } else if k == p.spot {
+            } else if k == p.spot && p.lit == 0 {
                 on := math.mod(p.time * (4 if p.time < 3 else 1.5), 1) < 0.5
                 draw.shape_sphere(s, {q.x, q.z, q.y}, 0.3, RED if on else MAROON)
             }

@@ -13,9 +13,9 @@ import "../rail"
 
 PLANE :: #directory + "../testmap/plane.gltf"
 
-field :: proc(t: ^testing.T, spawn: geom.Point, guards: []mission.Guard_Def = nil, planes := 1, objective := mission.Objective{}, buildings: [][4]f32 = nil) -> World {
+field :: proc(t: ^testing.T, spawn: geom.Point, guards: []mission.Guard_Def = nil, planes := 1, apart := f32(30), objective := mission.Objective{}, buildings: [][4]f32 = nil) -> World {
     list := make([]mission.Plane_Def, planes, context.temp_allocator)
-    for &p, i in list do p = {id = "a" if i == 0 else "b", model = PLANE, x = 50, y = 50 + 30 * f32(i)}
+    for &p, i in list do p = {id = "a" if i == 0 else "b", model = PLANE, x = 50, y = 50 + apart * f32(i)}
     lvl := on_flat(mission.Mission{player_spawn = spawn, guards = guards, planes = list, objective = objective, extraction = {x = 10, y = 10, radius = 3}}, ..buildings)
     problem := mission.hangar_load(&lvl, ".")
     testing.expect(t, problem == "", problem)
@@ -191,4 +191,38 @@ wrong_planes_are_refused :: proc(t: ^testing.T) {
     refused(t, {planes = {{id = "a", model = VEHICLE, x = 50, y = 50}}}, "a wagon")
     refused(t, {planes = {{id = "a", model = PLANE, x = 50, y = 50}}, objective = {id = "o", kind = mission.DESTROY, plane = "b"}}, "no such plane")
     refused(t, {objective = {id = "o", kind = mission.DESTROY}}, "nothing to destroy")
+}
+
+// Their sides are `apart` less 2 m from each other; the larger burst, of 1.6, is
+// in the first one's middle.
+@(test)
+fire_spreads_to_the_plane_beside_it :: proc(t: ^testing.T) {
+    w := field(t, {50, 47}, planes = 2, apart = 9, objective = {id = "sabotage", kind = mission.DESTROY})
+    defer world_destroy(&w)
+    update(&w, {interact = true}, 1.0 / 60)
+    w.player.position = {5, 95}
+    run(&w, {}, FUSE + 0.7)
+    b := w.planes[1]
+    testing.expect(t, w.planes[0].blown && !b.blown && b.lit > 0, "it burns first")
+    testing.expect(t, b.time > 1 && b.time < SPREAD_LATEST)
+    _, laid := sabotage_fuse(&w)
+    testing.expect(t, !laid && !w.objective_complete, "no charge of his")
+    w.player.position = {50, 62}
+    testing.expect(t, sabotage_hint(&w) == "", "nor a place for one")
+    w.player.position = {5, 95}
+    run(&w, {}, SPREAD_LATEST)
+    testing.expect(t, w.planes[1].blown && w.objective_complete)
+
+    update(&w, {restart = true}, 1.0 / 60)
+    testing.expect(t, w.planes[1].lit == 0 && !w.planes[1].armed)
+}
+
+@(test)
+fire_does_not_reach_far :: proc(t: ^testing.T) {
+    w := field(t, {50, 47}, planes = 2, apart = 16)
+    defer world_destroy(&w)
+    update(&w, {interact = true}, 1.0 / 60)
+    w.player.position = {5, 95}
+    run(&w, {}, FUSE + SPREAD_LATEST + 1)
+    testing.expect(t, w.planes[0].blown && !w.planes[1].armed && !w.planes[1].blown)
 }

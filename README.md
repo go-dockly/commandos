@@ -92,12 +92,13 @@ Not there yet: points.
 
 Parked aircraft that can be blown up. `plane.odin` reads one from its model and says where its pieces are at any time after the blast, without a window, a clock or randomness; `planedraw/` draws it and the fire, for `render/` and `tools/plane`.
 
-A model holds the plane twice: under `whole` as it stands, under `broken` cut in pieces, which are shown from the moment the charge goes off, behind the flash. How they fly is baked, one clip of 9 s for each place a charge can lie, so a blast is always the same and a saved one is two numbers. After it they lie where the clip left them. As with vehicles the nodes' names say the rest (`charge_*`, `burst_*`, `fire_*`, `solid_*`, `wreck_*`, clips `blast_*`; the list is at the top of `plane.odin`).
+A model holds the plane twice: under `whole` as it stands, under `broken` cut in pieces, which are shown from the moment the charge goes off, behind the flash. How they fly is baked, one clip of 9 s for each place a charge can lie, so a blast is always the same and a saved one is two numbers. After it they lie where the clip left them. As with vehicles the nodes' names say the rest (`charge_*`, `burst_*`, `fire_*`, `trail_*`, `solid_*`, `wreck_*`, clips `blast_*`; the list is at the top of `plane.odin`).
 
 The mission places them (`mission/planes.odin`), in map metres: `"planes": [{ "id", "model", "x", "y", "facing" }]`, facing in degrees like a guard's post. An objective of `"type": "destroy"` is done when the plane it names in `"plane"` is gone, or all of them if it names none.
 
 ```
 ./commandos mission/airfield/mission.json    # three bombers on an apron, four guards
+./commandos mission/airfield/fighters.json   # four fighters in two pairs, close enough for one to set off the other
 odin run tools/plane                         # one to blow up: 1 2 3, SPACE, B
 ```
 
@@ -105,10 +106,11 @@ What happens (`game/sabotage.odin`):
 
 - `E` within `PLANT_REACH` of a wheel bay or the nose lays a charge there. It goes off after `FUSE`, 8 s, and cannot be taken back. One plane takes one.
 - Each burst kills who is within `DEADLY_REACH` (7.5 m) times its size, the player (`FAILED`) and guards alike, unless a wall stands between. The fuel goes up a moment after the charge, and reaches further.
+- A plane whose side is within `SPREAD_REACH` (7 m) times a burst's size catches fire, and goes up itself after 2.6 to 5.5 s, sooner the nearer it stands.
 - The bang is heard all over the airfield, and guards come to look: a second plane is easier, or harder, for it.
 - A plane blocks sight and movement, and guards walk round it. So do the big pieces of its wreck, where they lie; small ones are in nobody's way.
 
-Not there yet: pieces do not hit each other, houses or people, a blast does not set off the plane next to it, and nobody notices a charge.
+Not there yet: pieces do not hit houses or people, and nobody notices a charge.
 
 ## Test coverage already present
 
@@ -127,7 +129,7 @@ Not there yet: pieces do not hit each other, houses or people, a blast does not 
 | traffic_test.odin | Trains among people: stopped by one, leaving one that stopped right beside, run over or just beside it, hidden behind it; a guard waiting, lured, stopping at its side, walking round, planning anew; footsteps drowned; a body under it; the restart; bridges |
 | ride_test.odin | The player in a wagon: from stop to stop, out on either side or where there is room; only through an open door, and on its last moment; seen climbing in and dragged out, passed by a calm guard, safe behind shut doors; what is heard; the documents first, the way out aboard |
 | plane_test.odin | A plane read from its model, and what is none; its nose where it faces; the pieces where it stood at first, lying still at the end, and the wreck's boxes with them |
-| sabotage_test.odin | Planes among people: in the way, walked round; a charge laid in reach, once; the fuse; who is killed by which burst, and sheltered by a wall; the noise; the wreck in the way where it lies; the player too near; the restart; one or all to destroy; every way a plane can be wrong |
+| sabotage_test.odin | Planes among people: in the way, walked round; a charge laid in reach, once; the fuse; who is killed by which burst, and sheltered by a wall; the noise; the wreck in the way where it lies; the player too near; the restart; fire going over to the plane beside it, and not further; one or all to destroy; every way a plane can be wrong |
 | bodies_test.odin | A dead guard found, shouted about, once; hidden by walls and low crates; the player first, a noise after; out of reach; guards returning to their posts |
 | mission_reachability_test.odin | Loads the real `mission/eagle/mission.json` and checks, with the guards' own A*, that a position within `OBJECTIVE_INTERACT_RADIUS` of the objective and a position inside the extraction zone are both reachable from the spawn. |
 

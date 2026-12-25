@@ -14,6 +14,8 @@ package plane
 //   burst_<spot>_1, _2 ..    empty: where it bursts. Its scale is no size but
 //                            x: how big, 1 a charge; y: seconds after the first
 //   fire_1, fire_2 ..        empty, under the piece that burns; scale x: how big
+//   trail_1, trail_2 ..      empty, under a piece that smokes as it flies; scale
+//                            x: how big. None need be there
 //   solid_1, solid_2 ..      empty: a box on the ground that is in the way.
 //                            Scale: half its width, its height, half its length
 //                            along the node's z
@@ -55,6 +57,7 @@ Model :: struct {
     spots:  []Spot,
     solid:  []rail.Footprint,
     fires:  []Fire,
+    trails: []Fire,
 }
 
 // What became of one.
@@ -63,6 +66,7 @@ State :: struct {
     blown: bool,
     spot:  int, // of the charge
     time:  f32, // seconds until it bursts; since then, once it is blown
+    lit:   f32, // seconds since the plane beside it set it alight; 0: nothing did
 }
 
 // Reads a model. err is "" if it is a plane; temp allocated.
@@ -106,13 +110,16 @@ plane_make :: proc(m: glb.Model) -> (p: Model, err: string) {
     if len(p.spots) == 0 && err == "" do err = "nowhere to lay a charge (charge_<spot>)"
 
     p.solid = boxes(m, at, "solid")
-    fires := make([dynamic]Fire)
-    for k := 1; ; k += 1 {
-        f := glb.find(m, fmt.tprintf("fire_%d", k))
-        if f < 0 do break
-        append(&fires, Fire{f, m.nodes[f].pose.scale.x})
+    places_of :: proc(m: glb.Model, name: string) -> []Fire {
+        out := make([dynamic]Fire)
+        for k := 1; ; k += 1 {
+            f := glb.find(m, fmt.tprintf("%s_%d", name, k))
+            if f < 0 do break
+            append(&out, Fire{f, m.nodes[f].pose.scale.x})
+        }
+        return out[:]
     }
-    p.fires = fires[:]
+    p.fires, p.trails = places_of(m, "fire"), places_of(m, "trail")
     return
 }
 
@@ -124,6 +131,7 @@ destroy :: proc(p: ^Model) {
     delete(p.spots)
     delete(p.solid)
     delete(p.fires)
+    delete(p.trails)
     delete(p.broken)
     glb.destroy(&p.model)
     p^ = {}
